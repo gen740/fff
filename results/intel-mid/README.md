@@ -40,9 +40,9 @@ At offsets 0, 16, 32 and 48 within a cache line, mixed medians were 5.821, 5.983
 
 ## Implementation
 
-[Kernel 9](../../include/fff/integer64.h) handles 2–16 bytes in one XMM register. One control row enables complete four-byte loads, then selects the nonoverlapping digits from the two pairs inserted by vpinsrw. A seven-byte span supplies bytes 0–3, 4–5 and 5–6. The shuffle removes the duplicate byte 5. At 17–31 bytes both 16-byte endpoint loads are safe. A shuffle removes the overlap before joining the lanes. All other lengths retain checked handling. These paths accept an optional sign and stop at the first non-digit. The [generator](../../tools/shuffle.py) checks the splice indices.
+The [split scanner](../../include/fff/integer64.h) (kernel 9 in the archive) handles 2–16 bytes in one XMM register. One control row enables complete four-byte loads, then selects the nonoverlapping digits from the two pairs inserted by vpinsrw. A seven-byte span supplies bytes 0–3, 4–5 and 5–6. The shuffle removes the duplicate byte 5. At 17–31 bytes both 16-byte endpoint loads are safe. A shuffle removes the overlap before joining the lanes. All other lengths retain checked handling. These paths accept an optional sign and stop at the first non-digit. The [generator](../../tools/shuffle.py) checks the splice indices.
 
-The unsigned path and the GCC default are unchanged. Kernels 4 and 8 remain available for comparison. The improvement over the previous 32-byte kernel comes from the narrower reduction and the long-span loads. Intrinsics and hand-written inserts were close. Only the measured Intel tuning family selects the split implementation automatically.
+The unsigned path and the GCC default are unchanged. The [experiment headers](../../bench/experiments/README.md) retain kernels 4 and 8 for comparison. The improvement over the previous 32-byte kernel comes from the narrower reduction and the long-span loads. Intrinsics and hand-written inserts were close. Only the measured Intel tuning family selects the split implementation automatically.
 
 Both compilers passed C11, guarded integer inputs and independent conversions. The guard run also passed with GCC ASan and UBSan on kernel 9. The API comparison found no differences across 16,281,600 inputs.
 

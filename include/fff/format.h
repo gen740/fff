@@ -362,77 +362,24 @@ FFF_FORCE FFF_INLINE uint64_t fff_grid_digits(uint64_t m, int e, bool single,
 }
 
 FFF_INLINE int fff_used_bytes(uint64_t x) { return (71 - fff_clz(x)) / 8; }
-// Each division produces quotient and remainder in adjacent lanes.
-// For example, (x << 16) - (10000 * 65536 - 1) * (x / 10000)
-// packs x / 10000 in the low half and x % 10000 in the high half.
-FFF_INLINE uint32_t fff_split_four(uint32_t x) {
-  return (x << 16) - 655359999u * (x / 10000);
-}
-
-#include "format_kernel.h"
 
 // The digits are binary bytes. Count trailing zeros before adding ASCII.
 #include "format_quads.inc"
 FFF_FORCE FFF_INLINE uint64_t fff_eightq(uint32_t x) {
   return fff_quad[x / 10000] | ((uint64_t)fff_quad[x % 10000] << 32);
 }
-// Split at 10^8, 10^4, 100 and 10. Count trailing zero digits before
-// adding ASCII '0', so trimming never needs a divide or a byte loop.
+// Split at 10^8 and 10^4. Each lookup expands four digits at once.
 FFF_FORCE FFF_INLINE int fff_digit_block(uint64_t *words, uint64_t v,
                                          bool single) {
   uint32_t high = single ? 0 : (uint32_t)(v / 100000000);
   uint32_t low = single ? (uint32_t)v : (uint32_t)v - high * 100000000;
-  uint64_t a = 0, b = 0;
-#if !defined(FFF_ASM) && !defined(FFF_INTRINSICS) && !defined(FFF_WRITE_TRIAL)
-  b = fff_eightq(low);
-  if (!single)
-    a = fff_eightq(high);
-#elif defined(FFF_HAS_VECTOR) && defined(__aarch64__)
-  uint32x2_t bits;
-  if (single) {
-    bits = vdup_n_u32(fff_split_four(low));
-  } else {
-    uint32x2_t halves = vcreate_u32(((uint64_t)low << 32) | high);
-    uint32x2_t top = vshrn_n_u64(vmull_n_u32(halves, 3518437209u), 32);
-    top = vshr_n_u32(top, 13);
-    bits = vmls_n_u32(vshl_n_u32(halves, 16), top, 655359999);
-  }
-  uint8x16_t d = fff_pack_digits(vreinterpret_u16_u32(bits));
-  a = vgetq_lane_u64(vreinterpretq_u64_u8(d), 0);
-  b = vgetq_lane_u64(vreinterpretq_u64_u8(d), 1);
-#elif defined(FFF_HAS_VECTOR) && defined(__x86_64__) && defined(__SSSE3__)
-  uint32_t u = fff_split_four(low);
-  uint32_t w = fff_split_four(high);
-  __m128i d = fff_pack_digits(u, w, single, &b);
-  a = _mm_cvtsi128_si64(d);
-#else
-  char buf[16];
-  if (!single) {
-    fff_write_eight(buf, high);
-    memcpy(&a, buf, 8);
-    a ^= 0x3030303030303030ULL;
-  }
-  fff_write_eight(buf + 8, low);
-  memcpy(&b, buf + 8, 8);
-  b ^= 0x3030303030303030ULL;
-#endif
+  uint64_t b = fff_eightq(low);
+  uint64_t a = single ? 0 : fff_eightq(high);
   words[0] = (single ? b : a) | 0x3030303030303030ULL;
   words[1] = b | 0x3030303030303030ULL;
   if (single)
     return fff_used_bytes(b);
-#if !defined(FFF_ASM) && !defined(FFF_INTRINSICS) && !defined(FFF_WRITE_TRIAL)
   return fff_used_bytes(b ? b : a) + 8 * (b != 0);
-#elif defined(FFF_HAS_VECTOR) && defined(__x86_64__) && defined(__SSSE3__)
-  return 64 - fff_clz((unsigned)_mm_movemask_epi8(
-                  _mm_cmpgt_epi8(d, _mm_setzero_si128())));
-#elif defined(FFF_HAS_VECTOR) && defined(__aarch64__)
-  // One set nibble per nonzero digit.
-  uint16x8_t mask = vreinterpretq_u16_u8(vtstq_u8(d, d));
-  uint64_t packed = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(mask, 4)), 0);
-  return 16 - fff_clz(packed) / 4;
-#else
-  return fff_used_bytes(b ? b : a) + 8 * (b != 0);
-#endif
 }
 // Redirect a store that would cross the result boundary to a local word.
 // LLVM can expand independent pointer selects into unpredictable
@@ -709,12 +656,13 @@ FFF_FORCE FFF_INLINE char *fff_write_normal(char *first, uint64_t raw,
   uint64_t end = (high >> 56) | ((uint64_t)(48 + tail) << 8);
 #if defined(FFF_HAS_VECTOR) && defined(__aarch64__)
   uint8x16_t d = vld1q_u8((const uint8_t *)words);
-  uint8x16_t z = fff_insert_dot(d, &fff_dot_masks[pos]);
+  uint8x16_t z = vqtbl1q_u8(d, vld1q_u8(fff_dot_masks[pos]));
   lo = vgetq_lane_u64(vreinterpretq_u64_u8(z), 0);
   high = vgetq_lane_u64(vreinterpretq_u64_u8(z), 1);
 #elif defined(FFF_HAS_VECTOR) && defined(__x86_64__) && defined(__SSSE3__)
-  __m128i z = fff_insert_dot(_mm_loadu_si128((const __m128i *)words),
-                             &fff_dot_masks[pos]);
+  __m128i z =
+      _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)words),
+                       _mm_loadu_si128((const __m128i *)fff_dot_masks[pos]));
   lo = _mm_cvtsi128_si64(z);
   high = _mm_cvtsi128_si64(_mm_srli_si128(z, 8));
 #else

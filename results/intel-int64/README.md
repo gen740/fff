@@ -45,7 +45,7 @@ Fixed-length groups select complete tokens by digit count and skip intervening s
 
 ## Checks and reproduction
 
-A separate build read the seed at runtime. The int64 medians were 5.804 ns for seed 740, 5.813 for 1, 5.8145 for 42, 5.811 for 741 and 5.812 for 2026. All distributions used one million strings. The [check summaries](checks.csv) and [batch times](checks-batches.csv.gz) also include three runs forcing the intrinsic kernel with `-DFFF_INT_KERNEL=6`. The latter used the original driver.
+A separate build read the seed at runtime. The int64 medians were 5.804 ns for seed 740, 5.813 for 1, 5.8145 for 42, 5.811 for 741 and 5.812 for 2026. All distributions used one million strings. The [check summaries](checks.csv) and [batch times](checks-batches.csv.gz) also include three runs forcing the [archived intrinsic kernel](../../bench/experiments/README.md) with `-DFFF_INT_KERNEL=6`. The latter used the original driver.
 
 Both compilers passed C11 checks, 863,016 guarded spans per integer build, and independent checks of 300,000 decimal pairs and 1,200,000 integer cases. GCC also ran the guard tests with AddressSanitizer and UndefinedBehaviorSanitizer on kernel 8. The reference compatibility run reported zero differences in 16,281,600 cases. The library itself does not depend on the reference.
 

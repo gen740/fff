@@ -120,29 +120,20 @@ Apple Clang on AArch64 with dot product uses [hand-scheduled masks](include/fff/
 
 On x86-64 with AVX2 and Core i7 or Skylake tuning, Clang uses [16-byte and 32-byte windows](results/intel-mid/README.md) for signed 64-bit decimals and a [32-byte window](results/intel-int64/README.md) for unsigned values. Two hand-written `vpinsrw` instructions load the suffix for signed spans of 2–16 bytes. GCC uses the wider window for unsigned 64-bit decimal and the [16-byte scanner](results/intel-integers/README.md) for signed input. Both compilers use intrinsics to combine the digits and retain the 16-byte path for smaller integers. Generic x86-64 and AMD builds retain their existing scanner. The portable fallback uses SWAR on known little-endian targets and a scalar scan elsewhere. The [initial C11 kernel study](KERNELS.md) compares partial and complete inline assembly against matched intrinsics. [Earlier results](RESULTS.md) predate the C port.
 
+### Build options
+
+The [dispatcher](include/fff/fff_c.h) uses the compiler target and feature macros. Set the target flags for the machines that will run the binary. The library performs no runtime CPU detection. Use the same options in all translation units.
+
 | Option | Purpose |
 |---|---|
-| `FFF_INT_KERNEL` | Decimal integer prefix on little-endian targets. 0 uses the general scanner, 1 uses SWAR, 2 and 3 force AArch64 dot-product NEON with intrinsic or assembly masks. 4 and 5 force 16-byte AVX2 with intrinsic or assembly digit reduction. For 64-bit decimal, 6 uses a 32-byte window with intrinsics, 7 uses assembly for the loads and reduction, and 8 uses assembly for the loads only |
-| `FFF_PURE_C` | Portable SWAR, 32-bit product limbs and integer rounding, without SIMD headers or inline assembly. Add FFF_NO_BUILTINS for portable bit counts |
-| `FFF_INTRINSICS` | Compiler SIMD baseline, no handwritten assembly |
-| `FFF_ASM` | GNU assembly for classification and digit reduction on ARM64 dot product or x86-64 AVX2 + BMI1 |
-| `FFF_WHOLE` | Experimental complete short double kernel, with general conversion on a miss |
-| `FFF_MASK` | Intrinsic two-mask comparison for FFF_STOPS on ARM64 and x86-64 |
-| `FFF_BLOCK64` | Check 64 tail bytes at once on NEON or AVX2. Add FFF_BLOCK_ASM to compare the ASM loop |
-| `FFF_DISABLE_SIMD` | Scalar decimal scan |
-| `FFF_SWAR` | Packed 64-bit decimal scan, also the default on scalar Wasm |
-| `FFF_PORTABLE` | Disable tuned assembly defaults while keeping target intrinsics |
-| `FFF_STOPS=10` | First-point mask ASM on ARM64 or x86-64 with AVX + BMI1. Unsupported x86-64 targets fail at compile time. Schedules 1–13 are compared on ARM64 |
-| `FFF_PLANES`, `FFF_FIRST_DOT` | Separate sign planes and the intrinsic first-point rule with FFF_MASK |
-| `FFF_CHAIN=1` through `3` | ARM64 complete 16-byte binary64 window with continuation state |
-| `FFF_RUN64=4`, `FFF_OVERLAP` | ARM64 tail positioning and bounded final overlap with FFF_BLOCK64 |
-| `FFF_WEIGHTED` | Experimental four-digit weighted multiply. 1 uses scalar arithmetic, 2–4 require ARM64, 5 requires x86-64 BMI2 |
-| `FFF_EXPERIMENTAL_ASM` | Explicit classifier and digit reduction instructions |
-| `FFF_FUSED`, `FFF_SCI`, `FFF_PRODUCT` | Tail reuse, exponent shortcut and normalized high multiply experiments |
-| `FFF_WASM_HYBRID` | SWAR below 16 accessible bytes, SIMD128 otherwise |
-| `FFF_AVX512` | Experimental masked 128-bit load and mask comparison with -mavx512bw -mavx512vl |
+| `FFF_PURE_C` | Portable SWAR and 32-bit product limbs, without SIMD headers or inline assembly |
+| `FFF_NO_BUILTINS` | Portable bit counts |
+| `FFF_INTRINSICS` | Disable handwritten assembly while retaining target intrinsics |
+| `FFF_PORTABLE` | Bypass target-specific tuning while retaining the general SIMD scanner |
+| `FFF_SWAR` | Scan packed 64-bit words, also the default on scalar Wasm |
+| `FFF_DISABLE_SIMD` | Use the scalar decimal scanner |
 
-The assembly uses GNU syntax and the default AT&T dialect on x86. Use FFF_PORTABLE for an alternative assembler dialect. AVX-512 has compile and disassembly checks only.
+Copy only `include/fff/` for distribution. Historical compiler switches for forcing individual kernels have moved to the [benchmark experiments](bench/experiments/README.md). That guide links each selection to the measurements and shows how to rebuild the comparisons.
 
 ## Inspect fuzz inputs
 
@@ -177,7 +168,7 @@ The first command fetches the benchmark dependency Żmij v1.2 if needed. Set `ZM
 
 ## Independent correctness checks
 
-Run from the root. Supply ARCH=-march=native on Linux x86-64, ARCH=-mcpu=native on Apple Silicon. The multi-variant tests assume the CPU features above. The core script builds with no benchmark include paths.
+Run from the root. Supply ARCH=-march=native on Linux x86-64, ARCH=-mcpu=native on Apple Silicon. The historical assembly comparisons require Apple Silicon with dot product or x86-64 with AVX2 and BMI1. The core script builds with no benchmark include paths.
 
 ```sh
 export CC=clang CXX=clang++ ARCH=-mcpu=native

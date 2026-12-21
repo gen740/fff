@@ -17,7 +17,7 @@ FFF_DATA unsigned char fff_splice[16][16] = {
 {0,1,2,3,4,5,6,7,10,11,12,13,14,15,128,128},
 {0,1,2,3,4,5,6,7,9,10,11,12,13,14,15,128},
 };
-#if defined(FFF_INT_KERNEL) && FFF_INT_KERNEL >= 4
+#if defined(FFF_INT_AVX2)
 FFF_DATA unsigned char fff_int_splice[13][16] = {
 {0,1,2,3,128,128,128,128,128,128,128,128,128,128,128,128},
 {0,1,2,3,15,128,128,128,128,128,128,128,128,128,128,128},
@@ -33,14 +33,12 @@ FFF_DATA unsigned char fff_int_splice[13][16] = {
 {0,1,2,3,4,5,6,7,8,9,10,11,13,14,15,128},
 {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},
 };
-#endif
-#if defined(FFF_INT_KERNEL) && FFF_INT_KERNEL >= 6
 #ifdef __cplusplus
 #define FFF_ALIGN32 alignas(32)
 #else
 #define FFF_ALIGN32 _Alignas(32)
 #endif
-#if FFF_INT_KERNEL == 9
+#ifdef FFF_INT_XMM_WINDOW
 FFF_ALIGN32 FFF_DATA unsigned char fff_i64_window[32][32] = {
 {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128},
 {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128},
@@ -325,7 +323,7 @@ FFF_DATA unsigned char fff_indices[][17][17][16] = {
 {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},
 },
 },
-#if !defined(__aarch64__) || defined(FFF_PLANES)
+#if !defined(__aarch64__) || defined(FFF_APPLE_NEON)
 {
 {
 {128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128},

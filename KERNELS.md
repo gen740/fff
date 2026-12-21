@@ -2,7 +2,7 @@
 
 See [the updated assembly study](ASSEMBLY.md) for the current defaults. These measurements predate schedule 10.
 
-On an Apple M3 Max with Apple Clang 21, the clearest win is scheduling the two digit masks in parallel. We use that assembly for floating-point prefixes. This initial study used SWAR for integers. See the [new integer study](results/integers/README.md) for current defaults. Long tails use 64-byte NEON intrinsics. The complete short-double assembly path remains opt-in.
+On an Apple M3 Max with Apple Clang 21, the clearest win is scheduling the two digit masks in parallel. The current binary64 path uses a later version of that schedule. Binary32 uses intrinsics. This initial study used SWAR for integers. See the [new integer study](results/integers/README.md) for current defaults. Long tails use 64-byte NEON intrinsics. The [complete short-double assembly path](bench/experiments/fff/whole.h) is available in the benchmark suite.
 
 ## Matched C11 comparison
 
@@ -17,7 +17,7 @@ The following measurements use the same two-mask algorithm, fused decimal/expone
 | Mixed | 13.13 | 12.94 | 1.018 [1.015, 1.022] |
 | Shortest round trip | 16.79 | 16.26 | 1.035 [1.027, 1.042] |
 
-The [ARM kernel](include/fff/arm64.h) issues CMHI and CMEQ before narrowing both masks, then uses BIC, AND and ORR and two RBIT/CLZ pairs. In the matched intrinsic object, Clang places the first SHRN and RBIT before CMEQ. The resulting overlap is a plausible explanation. The measurements include code layout, register allocation and all other compiler effects. We did not measure hardware counters.
+The [original ARM kernel](bench/experiments/fff/arm64.h) issues CMHI and CMEQ before narrowing both masks, then uses BIC, AND and ORR and two RBIT/CLZ pairs. In the matched intrinsic object, Clang places the first SHRN and RBIT before CMEQ. The resulting overlap is a plausible explanation. The measurements include code layout, register allocation and all other compiler effects. We did not measure hardware counters.
 
 ## What changes when more code is handwritten?
 

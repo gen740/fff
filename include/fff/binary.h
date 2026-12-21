@@ -92,7 +92,7 @@ FFF_COLD_FN bool fff_above(const FFF_CHAR *p, const FFF_CHAR *last,
 }
 
 FFF_CX uint64_t fff_high_product(uint64_t a, uint64_t b) {
-#if defined(__SIZEOF_INT128__) && !defined(FFF_LIMBS) && !defined(FFF_PURE_C)
+#if defined(__SIZEOF_INT128__) && !defined(FFF_PURE_C)
   return (uint64_t)(((__uint128_t)(a)*b) >> 64);
 #else
   uint64_t x = a >> 32, y = b >> 32;
@@ -115,35 +115,8 @@ FFF_FORCE FFF_CX FFF_RESULT fff_binary(const FFF_CHAR *start,
     if (q > 308)
       bits = inf;
     else {
-      int z;
-      uint64_t h;
-#if defined(FFF_PRODUCT) && defined(__GNUC__)
-      if (!FFF_CONSTANT()) {
-        uint64_t shift, norm;
-#if defined(__aarch64__)
-        __asm__("clz %0,%3\n"
-                "lsl %1,%3,%0\n"
-                "umulh %2,%1,%4"
-                : "=&r"(shift), "=&r"(norm), "=r"(h)
-                : "r"(m), "r"(fff_factors[q + 342]));
-#elif defined(__BMI2__) && defined(__LZCNT__)
-        uint64_t low;
-        __asm__("lzcntq %4,%0\n"
-                "shlxq %0,%4,%1\n"
-                "mulxq %5,%2,%3"
-                : "=&r"(shift), "=&d"(norm), "=&r"(low), "=r"(h)
-                : "r"(m), "rm"(fff_factors[q + 342])
-                : "cc");
-#else
-#error FFF_PRODUCT requires AArch64 or x86 BMI2 and LZCNT
-#endif
-        z = (int)(shift);
-      } else
-#endif
-      {
-        z = fff_clz(m);
-        h = fff_high_product(m << z, fff_factors[q + 342]);
-      }
+      int z = fff_clz(m);
+      uint64_t h = fff_high_product(m << z, fff_factors[q + 342]);
       int top = 62 + (int)(h >> 63);
       // Bias before shifting so negative decimal exponents also use a
       // nonnegative dividend on all C implementations.

@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+experiments=$(sh bench/experiments/headers.sh "build/trials/run")
 # Run from the project root. Optional input contains one decimal per line.
 cxx=${CXX:-c++}
 arch=${ARCH:--march=native}
@@ -13,7 +14,7 @@ for variant in intrinsic assembly baseline; do
   if [ "$variant" = baseline ] && [ "$(uname -m)" != x86_64 ]; then continue; fi
   echo "$cxx $flag" >&2
   for src in tests/api tests/fuzz bench/bench; do
-    $cxx -std=c++20 -Iinclude -O3 $flag "$src.cpp" -o "build/${src##*/}"
+    $cxx -std=c++20 -I"$experiments" -O3 $flag "$src.cpp" -o "build/${src##*/}"
   done
   build/api
   build/fuzz 1000000

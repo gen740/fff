@@ -56,7 +56,7 @@ The [driver](../../../bench/format_regs.cpp) measures one million values per typ
 
 [ARM64 measurements](arm64.csv.gz) and [Intel measurements](x86_64.csv.gz) contain nanoseconds per batch. The [summary](summary.csv) gives median and p95 ns per conversion and medians of paired ratios. Each ratio divides the indicated baseline time by the variant time. Above 1× favors the variant.
 
-- `intrinsic` uses the initial block writer, including multiply by 205 followed by a shift. `intrin_new` builds the current header with `FFF_INTRINSICS`. `selected` uses the default header. These baselines already include the decimal algorithm and differ from the older repository revision.
+- `intrinsic` uses the initial block writer, including multiply by 205 followed by a shift. `intrin_new` builds the [archived SIMD writer](../../../bench/experiments/fff/format_kernel.h) with `FFF_INTRINSICS`. `selected` uses the default header. These baselines already include the decimal algorithm and differ from the older repository revision.
 - `plain`, `fixedreg`, `memaddr` and `both` change only assembly register assignment and mask addressing. `mulhi` switches to high multiply using intrinsics.
 - On Intel, `low` adds low-lane placement. `fence` requires a full register with an empty assembly operand. `wide` explicitly computes the 32-bit shift count. `reg_*` binds it to the indicated register.
 - `packed` uses one NEON coefficient vector or AVX2 memory operands for the multiplications. Intel also uses the low lane and full-width count. `packpin`, `packhigh` and `packzero` start allocating vector outputs at register 1, 12 and 0 respectively.
@@ -69,6 +69,8 @@ ARCH=-mcpu=native sh bench/format_regs.sh > build/arm64.csv
 # On the Intel host
 ARCH=-march=native AFFINITY="taskset -c 3" sh bench/format_regs.sh > build/x86_64.csv
 python3 bench/format_regs_summary.py results/format/registers/*.csv.gz
-# To regenerate the controls, add -DFFF_INTRINSICS to ARCH for the three Żmij runs.
+# For controls using the archived SIMD writer, run the Żmij driver with
+# FFF_INCLUDE pointing to this directory and -DFFF_INTRINSICS in ARCH.
+export FFF_INCLUDE=$(sh bench/experiments/headers.sh build/controls)
 python3 bench/zmij_summary.py results/format/registers/controls/*.csv.gz
 ```

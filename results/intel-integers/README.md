@@ -60,7 +60,7 @@ For this test, the driver places every parsing function at the indicated byte of
 | GCC | int32 | 0.978× | 0.979× | 0.979× | 0.976× | 0.978× |
 | GCC | uint32 | 0.861× | 0.900× | 0.875× | 0.938× | 0.888× |
 
-GCC uint64 changes direction twice between the first three offsets. Clang ratios stay within 1% of parity across all four types. The default uses intrinsics on both compilers. Use `-DFFF_INT_KERNEL=5` to test the assembly reduction against `-DFFF_INT_KERNEL=4` on a particular workload. Inlining into a different caller can change instruction placement again.
+GCC uint64 changes direction twice between the first three offsets. Clang ratios stay within 1% of parity across all four types. The default uses intrinsics on both compilers. The [benchmark script](../../bench/int_kernels.sh) builds the assembly and intrinsic reductions from the [experiment headers](../../bench/experiments/README.md). Inlining into a different caller can change instruction placement again.
 
 ## Reproduce
 

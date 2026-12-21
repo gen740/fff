@@ -2,14 +2,16 @@
 # Run from the project root on x86-64 with AVX2. Pin the process externally.
 set -eu
 d=${OUT:-build/int-kernels}
-mkdir -p "$d"
+experiments=$(sh bench/experiments/headers.sh "$d")
 cxx=${CXX:-clang++}
 study=${INT64_STUDY:-0}
 compile_variant() {
   name=$1
   shift
+  headers=$experiments
+  if [ "$name" = selected ]; then headers=include; fi
   # Keep inline definitions in distinct namespaces across translation units.
-  set -- -O3 -std=c++20 -march=native -Iinclude -DFFF_VARIANT="$name" \
+  set -- -O3 -std=c++20 -march=native -I"$headers" -DFFF_VARIANT="$name" \
     -Dfff=ns_"$name" -Dfff_detail=ns_d_"$name" "$@" \
     bench/int_kernels.cpp
   if [ "${ALIGN:-0}" = 1 ]; then

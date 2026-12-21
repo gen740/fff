@@ -4,9 +4,7 @@
 # again so the listings can be checked against the measured binaries.
 set -eu
 out=${OUT:-build/format-regs}
-mkdir -p "$out/include/fff"
-cp include/fff/* "$out/include/fff/"
-cp bench/format_variants.h "$out/include/fff/format_kernel.h"
+experiments=$(sh bench/experiments/headers.sh "$out")
 : > "$out/writers.inc"
 cxx=${CXX:-clang++}
 objects=""
@@ -22,8 +20,9 @@ build() {
 }
 headers=include
 build selected
+headers=$experiments
 build intrin_new -DFFF_INTRINSICS
-headers="$out/include"
+cp bench/experiments/format_variants.h "$headers/fff/format_kernel.h"
 build intrinsic -DFFF_INTRINSICS
 build plain -DFFF_WRITE_TRIAL=0
 build fixedreg -DFFF_WRITE_TRIAL=1

@@ -62,7 +62,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
                                             const FFF_CHAR *end, bool neg,
                                             bool sign, bool is_unsigned) {
   const size_t n = (size_t)(end - p);
-#if FFF_INT_KERNEL == 9
+#ifdef FFF_INT_XMM_WINDOW
   if (!is_unsigned && n - 2 <= 14) {
     // Two adjacent masks share one cache line. Fill lanes 0..2 with
     // complete dwords and assemble the last 0..4 bytes in lane 3.
@@ -95,7 +95,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
   }
 
   __m256i bytes;
-#if FFF_INT_KERNEL == 9
+#ifdef FFF_INT_XMM_WINDOW
   if (!is_unsigned) {
     // For 17..31 bytes both 16-byte endpoints are in bounds. Discard
     // the overlap at the start of the second window and zero its tail.
@@ -111,21 +111,10 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
     // the remaining 0..3 bytes, even for a two-byte span. The first
     // pair starts at the last multiple of 4 with two bytes available.
     const char *pair = p + ((n - 2) & ~(size_t)3);
-#if FFF_INT_KERNEL == 7 || FFF_INT_KERNEL == 8
-    // Read both pairs straight into XMM. The unused bytes stay zero.
-    __asm__("vpinsrw {$0,%1,%3,%0|%0,%3,%1,0}\n"
-            "vpinsrw {$1,%2,%0,%0|%0,%0,%2,1}"
-            : "=&x"(tail)
-            : "m"(*(const char (*)[2])(end - 2)), "m"(*(const char (*)[2])pair),
-              "x"(_mm_setzero_si128()));
-#else
-    {
-      uint16_t x, y;
-      memcpy(&x, pair, 2);
-      memcpy(&y, end - 2, 2);
-      tail = _mm_insert_epi16(_mm_cvtsi32_si128(y), x, 1);
-    }
-#endif
+    uint16_t x, y;
+    memcpy(&x, pair, 2);
+    memcpy(&y, end - 2, 2);
+    tail = _mm_insert_epi16(_mm_cvtsi32_si128(y), x, 1);
     __m256i control = _mm256_load_si256((const __m256i *)fff_i64_load[n]);
     __m256i head = _mm256_maskload_epi32((const int *)p, control);
     __m256i last = _mm256_broadcastsi128_si256(tail);
@@ -160,21 +149,10 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
   const unsigned char *row = fff_i64_digits[taken];
   __m256i d = _mm256_subs_epu8(bytes, _mm256_set1_epi8('0'));
   d = _mm256_shuffle_epi8(d, _mm256_loadu_si256((const __m256i *)row));
-#if FFF_INT_KERNEL == 7
-  __m256i halves = d;
-  __asm__("vpmaddubsw {%1,%0,%0|%0,%0,%1}\n"
-          "vpmaddwd {%2,%0,%0|%0,%0,%2}\n"
-          "vpackssdw %0,%0,%0\n"
-          "vpmaddwd {%3,%0,%0|%0,%0,%3}"
-          : "+&x"(halves)
-          : "x"(_mm256_set1_epi16(0x010a)), "x"(_mm256_set1_epi32(0x00010064)),
-            "x"(_mm256_set1_epi32(0x00012710)));
-#else
   __m256i pairs = _mm256_maddubs_epi16(d, _mm256_set1_epi16(0x010a));
   __m256i groups = _mm256_madd_epi16(pairs, _mm256_set1_epi32(0x00010064));
   __m256i halves = _mm256_madd_epi16(_mm256_packs_epi32(groups, groups),
                                      _mm256_set1_epi32(0x00012710));
-#endif
   uint64_t both = (uint64_t)_mm_cvtsi128_si64(_mm256_castsi256_si128(halves));
   uint64_t front = (uint32_t)both * 100000000ULL + (both >> 32);
   uint32_t scale;

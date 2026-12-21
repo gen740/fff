@@ -10,27 +10,14 @@ FFF_INLINE uint64_t fff_integer_pack(uint64_t x) {
          32;
 }
 
-#if defined(FFF_INT_KERNEL) && FFF_INT_KERNEL >= 4
-// Combine 16 digits into two 8-digit lanes. Both paths use the same weights.
+#ifdef FFF_INT_AVX2
+// Combine 16 digits into two 8-digit lanes.
 FFF_FORCE FFF_INLINE uint64_t fff_x86_integer_lanes(__m128i d) {
-#if FFF_INT_KERNEL == 5 || FFF_INT_KERNEL == 7
-  uint64_t both;
-  __asm__("vpmaddubsw {%2,%0,%0|%0,%0,%2}\n"
-          "vpmaddwd {%3,%0,%0|%0,%0,%3}\n"
-          "vpackssdw %0,%0,%0\n"
-          "vpmaddwd {%4,%0,%0|%0,%0,%4}\n"
-          "vmovq {%0,%1|%1,%0}"
-          : "+&x"(d), "=r"(both)
-          : "x"(_mm_set1_epi16(0x010a)), "x"(_mm_set1_epi32(0x00010064)),
-            "x"(_mm_set1_epi32(0x00012710)));
-  return both;
-#else
   __m128i pairs = _mm_maddubs_epi16(d, _mm_set1_epi16(0x010a));
   __m128i groups = _mm_madd_epi16(pairs, _mm_set1_epi32(0x00010064));
   __m128i halves = _mm_madd_epi16(_mm_packs_epi32(groups, groups),
                                   _mm_set1_epi32(0x00012710));
   return (uint64_t)_mm_cvtsi128_si64(halves);
-#endif
 }
 
 FFF_FORCE FFF_INLINE fff_prefix fff_x86_integer_reduce(__m128i bytes,
@@ -100,7 +87,7 @@ FFF_FORCE FFF_INLINE fff_prefix fff_x86_integer_head(const char *p,
   }
   return fff_x86_integer_reduce(bytes, sign);
 }
-#elif defined(FFF_INT_KERNEL) && FFF_INT_KERNEL > 0
+#elif defined(FFF_INT_SWAR)
 // Only the first failure matters. Lower digit lanes cannot produce carries
 // or borrows into it. Subtract zero from a sign to avoid a borrow into byte 1.
 FFF_INLINE uint64_t fff_integer_stops(uint64_t a, uint64_t clear) {
@@ -129,7 +116,7 @@ FFF_FORCE FFF_INLINE fff_prefix fff_integer_head(const char *p, const char *end,
     uint64_t a = x | ((uint64_t)y << ((len - 4) * 8));
     return fff_integer_partial(a & ~clear, fff_integer_stops(a, clear));
   }
-#if FFF_INT_KERNEL >= 2
+#ifdef FFF_APPLE_NEON
   if (use_neon) {
     uint8x16_t bytes;
     if (len >= 16)
@@ -141,7 +128,6 @@ FFF_FORCE FFF_INLINE fff_prefix fff_integer_head(const char *p, const char *end,
     }
     // SHRN leaves four identical bits per byte. Keep only the first.
     uint64_t keep = 0x1111111111111111ULL ^ (uint64_t)sign;
-#if FFF_INT_KERNEL == 3
     uint8x16_t d, bad, tmp;
     uint64_t stops;
     __asm__("sub %0.16b,%4.16b,%5.16b\n"
@@ -152,13 +138,6 @@ FFF_FORCE FFF_INLINE fff_prefix fff_integer_head(const char *p, const char *end,
             "and %3,%3,%7"
             : "=&w"(d), "=&w"(bad), "=&w"(tmp), "=&r"(stops)
             : "w"(bytes), "w"(vdupq_n_u8(48)), "w"(vdupq_n_u8(9)), "r"(keep));
-#else
-    uint8x16_t d = vsubq_u8(bytes, vdupq_n_u8(48));
-    uint8x16_t bad = vcgtq_u8(d, vdupq_n_u8(9));
-    uint64_t stops =
-        vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(bad), 4))[0] &
-        keep;
-#endif
     // The splice pads with NUL, which always sets a stop. An empty mask
     // therefore proves both 8-byte reads are in bounds.
     if (!stops) {
@@ -174,9 +153,6 @@ FFF_FORCE FFF_INLINE fff_prefix fff_integer_head(const char *p, const char *end,
                                       0,   1,   2,   3,   4,   5,   6,   7,
                                       8,   9,   10,  11,  12,  13,  14,  15};
     int n = fff_ctz(stops) / 4;
-#if FFF_INT_KERNEL != 3
-    d = vbicq_u8(d, bad);
-#endif
     uint8x16_t digits = vqtbl1q_u8(d, vld1q_u8(index + n));
     fff_prefix partial = {fff_arm_digits(digits), n, n};
     return partial;

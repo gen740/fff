@@ -12,7 +12,9 @@ import subprocess
 import sys
 
 root = Path(sys.argv[1])
-root.mkdir(parents=True, exist_ok=True)
+experiments = subprocess.check_output(
+    ["sh", "bench/experiments/headers.sh", root], text=True
+).strip()
 
 
 # The digit and point masks can be computed independently. Each list
@@ -121,6 +123,8 @@ for name, config in runs.items():
     obj = root / (name + ".o")
     objects.append(obj)
     opts = ["-DFFF_" + x for x in config.split()]
+    if name != "selected":
+        opts.insert(0, "-I" + experiments)
     if phase == "integer":
         if name == "previous" and "PREVIOUS_INCLUDE" in os.environ:
             opts.insert(0, "-I" + os.environ["PREVIOUS_INCLUDE"])
