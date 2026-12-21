@@ -1,0 +1,50 @@
+<div class="method-body">
+  <p>Follow one actual measurement from the ARM64 <code>float</code> run with <code>from_chars</code> and no hints. In round one, the first 1,000 strings in the data took <b>@FF@ ns</b> with fast_float and <b>@FFF@ ns</b> with fff.</p>
+  <ol>
+    <li>Divide each time by 1,000. Each result adds one observation to its parser’s time histogram.</li>
+    <li>Divide @FF@ by @FFF@. This adds one observation at <b>@RATIO@×</b> to the speedup histogram.</li>
+    <li>Repeat for all batches. A taller bar means more measurements fell in that interval.</li>
+  </ol>
+  <dl>
+    <dt>Horizontal axes</dt>
+    <dd>Time starts at 0 ns. The upper limit adjusts to the slower distribution, with the last bar marked ≥ counting all observations at or above that limit. The speedup plot keeps 1× in view and groups both tails into the end bars. All observations count toward the statistics.</dd>
+    <dt>All 9,000 runs</dt>
+    <dd>Use all nine rounds for each of 1,000 batches. The same input appears in multiple rounds.</dd>
+    <dt>1,000 batch medians</dt>
+    <dd>For each batch, take each parser’s median time over the nine rounds, then divide those two medians. This reduces the effect of variation between runs.</dd>
+    <dt>Paired speedup</dt>
+    <dd>Divide fast_float time by fff time in each pair. The matrix shows the median of those ratios. Dividing the two overall median times can give a different result. Win counts use the original times and exclude ties.</dd>
+    <dt>Hint effect</dt>
+    <dd>Both parsers also ran without hints on the exact same strings. Open a histogram and expand the controls to see each parser’s gain. Compare within a row to keep the input distribution fixed.</dd>
+  </dl>
+</div>
+<div class="inputs-body">
+  <p>For decimal integers, the generator first chooses a digit count uniformly, from 1 to 10 for both 32-bit types, 1 to 19 for int64 or 1 to 20 for uint64. Signed types get a random sign. About 5% of inputs deliberately exceed the range. Some contain a stop character between digits. Performance hints apply only to floating-point types.</p>
+  <p>The mixed generator chooses a digit count from 1 to 9 for float or 1 to 17 for double. It varies the sign, decimal point and exponent. Some strings exceed the target range or include a character that ends the number early. For example, both parsers read <code>-13</code> from <code>-13@5674</code> and stop at <code>@</code>.</p>
+  <p>Rows using <code>short_numbers</code> share a second set of 1,000,000 inputs. Of these, @SHORT@ are complete decimal tokens of at most eight bytes including any sign and point. A further @PARTIAL@ stop early and @REST@ fall outside both groups. Signs change about half the time. All runs use round-to-nearest, ties-to-even.</p>
+  <pre class="command" tabindex="0"><code>./fuzz --type int64 --seed 740 --count 20
+./fuzz --type float --seed 740 --count 20
+./fuzz --type float --seed 740 --hint short_numbers --count 20</code></pre>
+  <p>The APIs receive <code>char</code> ranges. Integers use base 10. Floating-point inputs use general format with a period as the decimal point. The advanced overload receives explicit default options. The driver checks value bits, end positions and errors before timing. It shuffles kernel and batch order with seed 741, discards a warmup and checks the timed outputs.</p>
+  <p>Each visit times one pair of parsers in random order. For floating point, different hints visit the same batch 250 positions apart in the mixed batch list and 200 apart in the short list. In earlier Wasmtime runs, four immediate visits to the same strings produced a second peak. For example, the median unhinted SWAR float time fell from 22.71 ns on the first fff visit to 16.21 ns on the fourth.</p>
+  <p>ARM64 ran on an Apple M3 Max with Apple Clang 21.0.0 and <code>-O3 -mcpu=native</code>. The x86_64 run used an Intel Core i9-9880H with Clang 21.1.8 and <code>-O3 -march=native</code> on Linux, pinned to logical CPU 2. CPU frequency was uncontrolled.</p>
+  <p>Both Wasm builds used Emscripten 6.0.9 with <code>-O3</code> and ran in Wasmtime 50.0.0 on the M3 Max. Emscripten reported Binaryen 133 instead of its expected 132. Both builds passed the result checks. In the SIMD-enabled build, float uses SWAR for the initial digit scan and double uses SIMD. The SWAR build disables SIMD throughout.</p>
+</div>
+<div class="reproduce-body">
+  <p>Run the first command at the project root to rebuild these pages from the archives. To repeat the measurements, run each native command on its host and collect the four target directories under <code>build/new-hints</code> before the last command.</p>
+  <figure class="listing">
+    <figcaption>Shell</figcaption>
+    <pre tabindex="0"><code>python3 bench/hint_histograms.py
+
+# Apple M3 Max
+OUT=build/new-hints sh bench/hint_matrix.sh native
+OUT=build/new-hints sh bench/hint_matrix.sh wasmtime-simd wasmtime-swar
+
+# Linux x86_64
+OUT=build/new-hints taskset -c 2 sh bench/hint_matrix.sh native
+
+# After collecting all targets
+python3 bench/hint_histograms.py build/new-hints build/new-docs</code></pre>
+  </figure>
+  <p>The <a href="histograms.csv" download>summary CSV</a> contains both aggregations. In <code>results/hints/&lt;target&gt;/</code>, <code>times.csv.gz</code> holds the floating-point timings and <code>cases.csv</code> lists the input counts. The <code>integers/</code> subdirectory holds the same files for base 10. Hint masks use Sign = 1, Nearest = 2 and Short = 4. Integers always use mask 0.</p>
+</div>

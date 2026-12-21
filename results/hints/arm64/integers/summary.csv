@@ -1,0 +1,9 @@
+type,api,profile,bits,hints,ff_control_p50_ns,fff_control_p50_ns,fast_float_p50_ns,fff_p50_ns,ff_control_p95_ns,fff_control_p95_ns,fast_float_p95_ns,fff_p95_ns,fff_vs_fast_float,fff_gain,fast_float_gain,fff_wins_pct
+int32,from_chars,decimal,0,none,10.917,6.75,10.917,6.75,13.041,7.917,13.041,7.917,1.6173,1.0,1.0,99.9889
+int32,advanced,decimal,0,none,10.958,6.75,10.958,6.75,12.873,8.0809,12.873,8.0809,1.6249,1.0,1.0,100.0
+uint32,from_chars,decimal,0,none,9.209,6.708,9.209,6.708,11.75,8.584,11.75,8.584,1.3815,1.0,1.0,99.8889
+uint32,advanced,decimal,0,none,9.25,6.667,9.25,6.667,11.5,8.25,11.5,8.25,1.3913,1.0,1.0,99.9667
+int64,from_chars,decimal,0,none,14.75,6.75,14.75,6.75,18.125,8.375,18.125,8.375,2.1961,1.0,1.0,99.9778
+int64,advanced,decimal,0,none,14.792,6.75,14.792,6.75,18.75,8.542,18.75,8.542,2.1998,1.0,1.0,99.9889
+uint64,from_chars,decimal,0,none,10.959,7.583,10.959,7.583,13.625,9.4149,13.625,9.4149,1.4506,1.0,1.0,99.5333
+uint64,advanced,decimal,0,none,10.958,7.542,10.958,7.542,13.875,9.542,13.875,9.542,1.4538,1.0,1.0,99.6222

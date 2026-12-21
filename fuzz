@@ -1,0 +1,20 @@
+#!/bin/sh
+# Rebuild on edits, including edits to the header-only parser.
+set -eu
+cd "$(dirname "$0")"
+mkdir -p build
+bin=build/fuzz-cli
+for src in fuzz tools/fuzz.cpp bench/fuzz_corpus.h tests/fuzz_inputs*.h include/fff/*.h include/fff/*.inc; do
+  if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ] || [ -n "${CXX:-}${CXXFLAGS:-}" ]; then
+    tmp=$(mktemp build/fuzz-cli.XXXXXX)
+    trap 'rm -f "$tmp"' EXIT
+    ${CXX:-c++} -std=c++20 -O3 -Iinclude ${CXXFLAGS:-} tools/fuzz.cpp -o "$tmp"
+    if [ -n "${CXX:-}${CXXFLAGS:-}" ]; then
+      "$tmp" "$@"
+      exit
+    fi
+    mv "$tmp" "$bin"
+    break
+  fi
+done
+exec "$bin" "$@"

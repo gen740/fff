@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fff | Number parsing and formatting in C and C++</title>
+  <meta name="description" content="Parse integers, floats and doubles from bounded ranges in C11 and C++20. Install the headers, read a field and check where parsing stopped.">
+  <link rel="stylesheet" href="stylesheets/fff.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="masthead"><div class="mast-inner">
+    <a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>fff</a>
+    <a class="doc-link" href="index.html">Documentation</a>
+  </div></header>
+  <div class="shell">
+    <nav class="rail" aria-label="Pages">
+      <p class="nav-label">Documentation</p>
+      <ul>
+        <li><a href="index.html" aria-current="page">Overview</a></li>
+        <li><a href="benchmarks/index.html">Benchmarks</a></li>
+      </ul>
+    </nav>
+    <main id="content" class="page">
+      <nav class="outline" aria-label="On this page">
+        <p class="nav-label">On this page</p>
+        <ul>
+          <li><a href="#usage">Get started</a>
+            <ul>
+              <li><a href="#cpp">C++20</a></li>
+              <li><a href="#c">C11</a></li>
+            </ul>
+          </li>
+          <li><a href="#result">Reading the result</a></li>
+          <li><a href="#format">Writing numbers</a></li>
+          <li><a href="#hints">Performance hints</a></li>
+        </ul>
+      </nav>
+      <article>
+        <div class="intro">
+          <section>
+          <h1>Parse numbers <br>with fff</h1>
+          <ul class="highlights"><li>C11</li><li>C++20</li><li>Header-only</li></ul>
+          <p class="lead">Read integers, floats and doubles directly from a range of text. fff needs no allocation, padding or trailing null byte.</p>
+          <a class="start" href="#usage">Get started →</a>
+          </section>
+          <figure class="listing">
+          <figcaption>Read the first field · example.cpp <span>C++20</span></figcaption>
+          <pre tabindex="0"><code><span class="kw">#include</span> <span class="str">&lt;fff/fff.h&gt;</span>
+
+<span class="kw">int</span> main() {
+    <span class="kw">constexpr char</span> text[] = <span class="str">"-12.375,42"</span>;
+    <span class="kw">double</span> value{};
+    <span class="kw">auto</span> end = text + <span class="kw">sizeof</span>(text) - 1;
+    <span class="kw">auto</span> result = fff::<span class="fn">from_chars</span>(text, end, value);
+    <span class="kw">return</span> result &amp;&amp; result.ptr == text + 7
+        &amp;&amp; value == -12.375 ? 0 : 1;
+}</code></pre>
+          <div class="output"><span>Value <b>-12.375</b></span><span>Remaining text <b>",42"</b></span></div>
+          </figure>
+        </div>
+        <h2 id="usage">Get started</h2>
+        <p>Copy the <code>include/fff</code> directory into your project. Add its parent to the compiler’s include path. The headers contain everything you need.</p>
+        <h3 id="cpp">C++20</h3>
+        <p>Save the example above as <code>example.cpp</code>. Include <code>&lt;fff/fff.h&gt;</code> and pass a reference to the destination. Its type selects the conversion.</p>
+        <pre class="command" tabindex="0"><code>c++ -std=c++20 -O3 -Iinclude example.cpp -o example
+./example</code></pre>
+        <h3 id="c">C11</h3>
+        <p>Include <code>&lt;fff/fff_c.h&gt;</code> and pass a pointer to the destination. The function suffix selects the type. Use <code>f64</code> for double, <code>f32</code> for float, or <code>i32</code>, <code>u32</code>, <code>i64</code> and <code>u64</code> for integers.</p>
+        <figure class="listing">
+          <figcaption>Read the first field · example.c <span>C11</span></figcaption>
+          <pre tabindex="0"><code><span class="kw">#include</span> <span class="str">&lt;fff/fff_c.h&gt;</span>
+
+<span class="kw">int</span> main(<span class="kw">void</span>) {
+    <span class="kw">const char</span> text[] = <span class="str">"-12.375,42"</span>;
+    <span class="kw">double</span> value;
+    fff_result result = <span class="fn">fff_from_chars_f64</span>(text, text + <span class="kw">sizeof</span> text - 1, &amp;value);
+    <span class="kw">return</span> result.ec == 0 &amp;&amp; result.ptr == text + 7 &amp;&amp; value == -12.375 ? 0 : 1;
+}</code></pre>
+        </figure>
+        <pre class="command" tabindex="0"><code>cc -std=c11 -O3 -Iinclude example.c -o example
+./example</code></pre>
+        <h2 id="result">Reading the result</h2>
+        <p>Both examples exit with code 0 on success. The parser reads <code>-12.375</code> and leaves <code>result.ptr</code> at the comma, seven bytes from the start. To require a complete number, check that the call succeeded and <code>result.ptr == end</code>.</p>
+        <p>Check <code>result.ec</code> before using the value. Invalid syntax leaves the destination unchanged. A range error means the value was too large or too small for the destination type.</p>
+        <p>For a custom decimal point or format in C++, pass <code>fff::parse_options</code> to <code>fff::from_chars_advanced</code>.</p>
+        <h2 id="format">Writing numbers</h2>
+        <p>Use <code>to_chars</code> to write a number into your own buffer. The result points one byte past the last character. No terminator is added.</p>
+        <figure class="listing"><figcaption>C++20</figcaption>
+          <pre tabindex="0"><code><span class="kw">char</span> text[32];
+<span class="kw">auto</span> r = fff::<span class="fn">to_chars</span>(text, text + <span class="kw">sizeof</span> text, -12.375);
+<span class="kw">if</span> (r) {
+    std::string_view field(text, r.ptr);
+}</code></pre>
+        </figure>
+        <p>Include <code>&lt;string_view&gt;</code> to use this example. In C11, call <code>fff_to_chars_f64(text, text + sizeof text, -12.375)</code> and check <code>r.ec == 0</code>. The other suffixes are <code>f32</code>, <code>i32</code>, <code>u32</code>, <code>i64</code> and <code>u64</code>.</p>
+        <p>Integers default to decimal. Pass a base from 2 to 36 as the fourth C++ argument or use the C function with <code>_base</code> appended. Floating point uses the shortest decimal that round-trips, choosing fixed notation when the two forms tie in length. A short buffer stays unchanged. The result points to the end and reports <code>std::errc::value_too_large</code> in C++ or <code>EOVERFLOW</code> in C.</p>
+        <h2 id="hints">Performance hints</h2>
+        <p>Both floating-point range APIs in C++ take an optional compile-time hint mask. Combine flags with <code>|</code>. Omit the mask to use the ordinary parser.</p>
+        <figure class="listing">
+          <figcaption>Complete short field <span>C++20</span></figcaption>
+          <pre tabindex="0"><code><span class="kw">using</span> H = fff::performance_hints;
+<span class="kw">constexpr auto</span> hints = H::short_numbers | H::unpredictable_sign;
+<span class="kw">const char</span> text[] = <span class="str">"-12.375"</span>;
+<span class="kw">double</span> value{};
+<span class="kw">auto</span> result = fff::<span class="fn">from_chars</span>&lt;hints&gt;(text, text + <span class="kw">sizeof</span>(text) - 1, value);</code></pre>
+        </figure>
+        <dl>
+          <dt>Sign · unpredictable_sign</dt><dd>Use when the sign changes frequently.</dd>
+          <dt>Nearest · assume_round_to_nearest</dt><dd>Only use when you guarantee round-to-nearest, ties-to-even on every call. Other rounding modes may produce incorrect results.</dd>
+          <dt>Short · short_numbers</dt><dd>Use when most ranges contain one complete decimal of one to eight bytes including the sign and point. Longer and partial inputs can still use the ordinary parser.</dd>
+        </dl>
+        <p>See <a href="benchmarks/index.html">parsing benchmarks</a> for comparisons on the same strings with and without hints.</p>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

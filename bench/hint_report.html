@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parsing benchmarks | fff</title>
+  <meta name="description" content="Compare fff and fast_float on decimal integers, floats and doubles. Explore paired timing histograms on ARM64, x86_64 and Wasmtime.">
+  <link rel="stylesheet" href="../stylesheets/fff.css">
+</head>
+<body class="bench">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="masthead"><div class="mast-inner">
+    <a class="brand" href="../index.html"><span class="mark" aria-hidden="true"></span>fff</a>
+    <a class="doc-link" href="../index.html">Documentation</a>
+    <a class="repo" href="histograms.csv" download>Summary CSV ↓</a>
+  </div></header>
+  <div class="shell">
+    <nav class="rail" aria-label="Pages">
+      <p class="nav-label">Documentation</p>
+      <ul>
+        <li><a href="../index.html">Overview</a></li>
+        <li><a href="index.html" aria-current="page">Benchmarks</a></li>
+      </ul>
+    </nav>
+    <main id="content" class="report">
+      <header class="report-heading">
+        <p class="eyebrow">fff vs fast_float 9.0.1 · seed 740</p>
+        <h1>Parsing benchmarks</h1>
+        <p class="lead">fff and fast_float parse the same one million strings. We time 1,000 conversions per batch and repeat each batch nine times.</p>
+      </header>
+@CONTENT@
+    </main>
+  </div>
+</body>
+</html>

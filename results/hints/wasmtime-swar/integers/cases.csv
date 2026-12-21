@@ -1,0 +1,9 @@
+type,api,profile,hints,count,short_ok,negative,sign_changes,range,partial,invalid
+int32,from_chars,decimal,0,1000000,622022,500738,500579,49674,134702,0
+int32,advanced,decimal,0,1000000,622022,500738,500579,49674,134702,0
+uint32,from_chars,decimal,0,1000000,645155,0,0,50140,152463,0
+uint32,advanced,decimal,0,1000000,645155,0,0,50140,152463,0
+int64,from_chars,decimal,0,1000000,328202,500161,500609,49785,157226,0
+int64,advanced,decimal,0,1000000,328202,500161,500609,49785,157226,0
+uint64,from_chars,decimal,0,1000000,323158,0,0,50057,170721,0
+uint64,advanced,decimal,0,1000000,323158,0,0,50057,170721,0
