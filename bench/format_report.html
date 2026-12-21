@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Formatting benchmarks | fff</title>
+  <link rel="stylesheet" href="../stylesheets/fff.css">
+</head>
+<body class="bench">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="masthead"><div class="mast-inner">
+    <a class="brand" href="../index.html"><span class="mark" aria-hidden="true"></span>fff</a>
+    <a class="doc-link" href="../index.html">Documentation</a>
+    <a class="repo" href="format.csv" download>Summary CSV ↓</a>
+  </div></header>
+  <div class="shell">
+    <nav class="rail" aria-label="Pages">
+      <p class="nav-label">Documentation</p>
+      <ul>
+        <li><a href="../index.html">Overview</a></li>
+        <li><a href="index.html">Parsing</a></li>
+        <li><a href="format.html" aria-current="page">Formatting</a></li>
+      </ul>
+    </nav>
+    <main id="content" class="report formatting">
+      <header class="report-heading">
+        <p class="eyebrow">to_chars · seed 740</p>
+        <h1>Formatting benchmarks</h1>
+        <p class="lead">Both writers receive the same values from the <a href="index.html">parsing benchmark</a>. We time only the conversion back to text.</p>
+      </header>
+@CONTENT@
+      <div class="method-body">
+        <p>Each profile starts with one million strings. We keep every successful parse in its original batch, including prefixes. For example, <code>-13@5674</code> yields <code>-13</code>. A float read from <code>-153732.393</code> writes back as <code>-153732.39</code>. The stored value determines the output.</p>
+        <p>Mixed and decimal inputs vary the number of digits. Short uses the parser’s short_numbers corpus. The writers receive only the values. Neither receives a hint or the source text.</p>
+        <p>Each batch covers 1,000 original strings. We divide elapsed time by the number successfully parsed in that batch. Each writer gets a 48-byte buffer per value. We shuffle the batches and randomize which writer runs first on each of nine passes after warm-up.</p>
+        <p>Choose <b>All 9,000 runs</b> to see every pair. Choose <b>1,000 batch medians</b> to take each writer’s median time over the nine passes before computing the ratio. Outer bins include outliers.</p>
+        <p>We compare floats and doubles with Żmij v1.2 and decimal integers with <code>std::to_chars</code>. We check the input parser against <code>std::from_chars</code>, compare fff output byte for byte with <code>std::to_chars</code> and verify both outputs round-trip before timing.</p>
+        <p>We also check that fff leaves the bytes after each result intact. Żmij can use the rest of the 48-byte slot as temporary space. We time its public API directly. The checks run outside the timed loops.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,5 +1,6 @@
 #include "oracle.h"
 #include <cfenv>
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -29,6 +30,53 @@ int main() {
       mmap(nullptr, page * 3, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
   if (base == MAP_FAILED || mprotect(base + page, page, PROT_READ | PROT_WRITE))
     return 1;
+  auto write = [&](auto x) {
+    char ref[40];
+    auto expected = std::to_chars(ref, ref + sizeof ref, x);
+    auto n = expected.ptr - ref;
+    for (int cap = 0; cap <= 40; ++cap) {
+      for (char *p : {base + page, base + 2 * page - cap}) {
+        for (bool overwrite : {false, true}) {
+          if (cap)
+            memset(p, '!', cap);
+          auto r = overwrite ? fff::to_chars_overwrite(p, p + cap, x)
+                             : fff::to_chars(p, p + cap, x);
+          if (cap < n ? r.ec != std::errc::value_too_large || r.ptr != p + cap
+                      : !r || r.ptr != p + n || memcmp(p, ref, n))
+            std::abort();
+          if (overwrite && cap >= n)
+            continue;
+          for (auto i = cap < n ? 0 : n; i < cap; ++i)
+            if (p[i] != '!')
+              std::abort();
+        }
+      }
+    }
+  };
+  for (uint64_t x = 1;; x *= 10) {
+    write(x - 1);
+    write(x);
+    write(uint32_t(x));
+    write(-int32_t(x % 1000000000));
+    if (x > UINT64_MAX / 10)
+      break;
+  }
+  write(INT64_MIN);
+  write(UINT64_MAX);
+  write(1.25);
+  write(1.25f);
+  write(-1.2345678e-35f);
+  write(-0.00012345678f);
+  write(-0.00012345678901234567);
+  write(-1.2345678901234567e+280);
+  write(-0.0f);
+  write(-0.0);
+  for (double x : {-1.2345678901234567e-250, -0.0001, -0.123, 1.0, 12345.25,
+                   123456792.0, 1.2345678901234568e20, -1.7976931348623157e308})
+    write(x);
+  for (float x : {-1.2345679e-30f, -0.0009f, -0.5f, 987.125f, 123456792.0f,
+                  -3.4028235e38f})
+    write(x);
   const uint64_t a[] = {17, 31, 47, 67, 89};
   const double b[] = {19, 37, 53, 71};
   size_t count = 0;

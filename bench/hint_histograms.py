@@ -255,6 +255,10 @@ def charts(cell, mode, comparison=0):
     a, b = s["times"][i], s["times"][j]
     r = s["ratios"][comparison]
     name_a, name_b = ("No hint", "Hinted") if comparison else ("fast_float", "fff")
+    return chart_pair(cell["axis"], a, b, r, mode, name_a, name_b)
+
+
+def chart_pair(axis, a, b, r, mode, name_a, name_b):
     n = sum(r["bins"])
     wins, ties = r["wins"], r["ties"]
     other = n - wins - ties
@@ -264,7 +268,7 @@ def charts(cell, mode, comparison=0):
   <figcaption>Time per conversion <small>Faster on the left</small></figcaption>
   <div class="legend"><span class="blue">{name_a} <b>{a["p50"]:.3f} ns</b></span>
     <span class="orange">{name_b} <b>{b["p50"]:.3f} ns</b></span></div>
-  {plot(cell["axis"], [a, b])}
+  {plot(axis, [a, b])}
   <div class="foot">Dashed lines show medians. The 95th percentile is
   <b class="blue">{a["p95"]:.3f} ns</b> for {name_a} and <b class="orange">{b["p95"]:.3f} ns</b> for {name_b}.</div>
 </figure>

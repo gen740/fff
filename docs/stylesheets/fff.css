@@ -146,6 +146,9 @@ h3 { scroll-margin-top: 1.2rem; margin: 1.6rem 0 .5rem; }
 .panel.from_chars-batches:has(:target) ~ .matrix-body.from_chars-batches,
 .panel.advanced-pairs:has(:target) ~ .matrix-body.advanced-pairs,
 .panel.advanced-batches:has(:target) ~ .matrix-body.advanced-batches { display: block; }
+.formatting:not(:has(.panel :target)) > .matrix-body.write-pairs,
+.panel.write-pairs:has(:target) ~ .matrix-body.write-pairs,
+.panel.write-batches:has(:target) ~ .matrix-body.write-batches { display: block; }
 .controls, .choices, .legend { display: flex; flex-wrap: wrap; align-items: center; }
 .controls { background: var(--soft); border: 1px solid var(--rule); border-radius: .58rem; padding: .75rem 1rem; gap: .7rem 1.5rem; }
 .choices { gap: .32rem; font-size: .95rem; }

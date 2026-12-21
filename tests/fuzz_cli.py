@@ -14,6 +14,18 @@ assert run("--skip", "253", "--type", "int64", "--stages", "-n", "1") == (
     b'partial "976559713" -> "976559\\x0013"\n'
 )
 assert run("--seed", "739", "-n", "10") != run("--seed", "740", "-n", "10")
+assert run("--type", "float", "--to-chars", "-n", "2") == (
+    b'whole   "-153732.393"  output "-153732.39"\npartial "-13@5674"  output "-13"\n'
+)
+assert run("--type", "float", "--to-chars", "--skip", "6", "-n", "1") == (
+    b'whole   "-0"  output "-0"\n'
+)
+assert run("--type", "int64", "--to-chars", "--skip", "253", "-n", "1") == (
+    b'partial "976559\\x0013"  output "976559"\n'
+)
+for kind, reason in (("double", "range"), ("scientific", "invalid")):
+    errors = run("--type", kind, "--filter", reason, "--to-chars", "-n", "100")
+    assert errors and all(s.endswith(b"  skipped") for s in errors.splitlines())
 
 # Check the structure instead of freezing the exact count for every digit.
 lengths = set()
@@ -74,6 +86,7 @@ for kind in ("float", "double"):
         assert misses and lengths == set(range(1, 9))
 
 for args in (["--count", "-1"], ["--type", "unknown"], ["--raw", "--stages"],
+             ["--to-chars"], ["--type", "int64", "--raw", "--to-chars"],
              ["--hint", "short_numbers"], ["--type", "float", "--hint", "bogus"],
              ["--type", "int64", "--hint", "short_numbers"]):
     assert subprocess.run(["./fuzz", *args], capture_output=True).returncode == 2

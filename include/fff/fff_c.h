@@ -148,6 +148,12 @@ enum { FFF_UNPREDICTABLE_SIGN = 1, FFF_ASSUME_NEAREST = 2 };
      defined(FFF_XOR) || defined(FFF_INTRINSICS) || defined(FFF_ASM))
 #error "FFF_PURE_C cannot be combined with native kernels"
 #endif
+// The VEX-encoded prefix masks use BLSI/BLSR, ANDN and TZCNT.
+#if defined(__x86_64__) &&                                                     \
+    (defined(FFF_STOPS) || defined(FFF_EXPERIMENTAL_ASM)) &&                   \
+    (!defined(__AVX__) || !defined(__BMI__))
+#error "x86-64 FFF_STOPS and FFF_EXPERIMENTAL_ASM require AVX and BMI1"
+#endif
 #if defined(FFF_ASM) &&                                                        \
     (defined(FFF_SWAR) || defined(FFF_DISABLE_SIMD) || defined(FFF_MASK))
 #error "FFF_ASM needs the native prefix scanner"
@@ -297,7 +303,7 @@ FFF_CX fff_prefix fff_empty_prefix(void) {
 #endif
 #endif
 #if defined(__wasm_simd128__) && defined(FFF_HAS_VECTOR) &&                    \
-    !defined(FFF_INTRINSICS) && !defined(FFF_PORTABLE) &&                     \
+    !defined(FFF_INTRINSICS) && !defined(FFF_PORTABLE) &&                      \
     !defined(FFF_WASM_HYBRID)
 #define FFF_LOCAL_WASM_F32
 #endif
@@ -327,29 +333,37 @@ FFF_CX fff_prefix fff_empty_prefix(void) {
 #endif
 
 // Write into [first,last) without a terminator. EOVERFLOW leaves it unchanged.
-static inline fff_to_result fff_to_chars_f64(char *first, char *last,
-                                             double x) {
-  return FFF_CORE(fff_write_float)(first, last, FFF_CORE(fff_bits64)(x), false);
-}
-static inline fff_to_result fff_to_chars_f32(char *first, char *last, float x) {
-  return FFF_CORE(fff_write_float)(first, last, FFF_CORE(fff_bits32)(x), true);
-}
-#define FFF_WRITE_API(suffix, type, negative)                                  \
-  static inline fff_to_result fff_to_chars_##suffix##_base(                    \
-      char *first, char *last, type x, int base) {                             \
+// The overwrite variants may use the remaining capacity on success.
+#define FFF_WRITE_FLOAT_API(name, type, bits, single, overwrite)               \
+  static inline fff_to_result name(char *first, char *last, type x) {          \
+    return FFF_CORE(fff_write_float)(first, last, FFF_CORE(bits)(x), single,   \
+                                     overwrite);                               \
+  }
+FFF_WRITE_FLOAT_API(fff_to_chars_f64, double, fff_bits64, false, false)
+FFF_WRITE_FLOAT_API(fff_to_chars_f32, float, fff_bits32, true, false)
+FFF_WRITE_FLOAT_API(fff_to_chars_overwrite_f64, double, fff_bits64, false, true)
+FFF_WRITE_FLOAT_API(fff_to_chars_overwrite_f32, float, fff_bits32, true, true)
+#undef FFF_WRITE_FLOAT_API
+#define FFF_WRITE_INTEGER_API(name, type, negative, overwrite)                 \
+  static inline fff_to_result name##_base(char *first, char *last, type x,     \
+                                          int base) {                          \
     bool neg = (negative);                                                     \
     uint64_t m = neg ? 0 - (uint64_t)x : (uint64_t)x;                          \
-    return FFF_CORE(fff_write_integer)(first, last, m, neg, base);             \
+    return FFF_CORE(fff_write_integer)(first, last, m, neg, base,              \
+                                       sizeof(x) <= 4, overwrite);             \
   }                                                                            \
-  static inline fff_to_result fff_to_chars_##suffix(char *first, char *last,   \
-                                                    type x) {                  \
-    return fff_to_chars_##suffix##_base(first, last, x, 10);                   \
+  static inline fff_to_result name(char *first, char *last, type x) {          \
+    return name##_base(first, last, x, 10);                                    \
   }
+#define FFF_WRITE_API(suffix, type, negative)                                  \
+  FFF_WRITE_INTEGER_API(fff_to_chars_##suffix, type, negative, false)          \
+  FFF_WRITE_INTEGER_API(fff_to_chars_overwrite_##suffix, type, negative, true)
 FFF_WRITE_API(i32, int32_t, x < 0)
 FFF_WRITE_API(i64, int64_t, x < 0)
 FFF_WRITE_API(u32, uint32_t, false)
 FFF_WRITE_API(u64, uint64_t, false)
 #undef FFF_WRITE_API
+#undef FFF_WRITE_INTEGER_API
 
 // Invalid input leaves *out unchanged. Floating range errors still store
 // signed zero or infinity. No function modifies errno.

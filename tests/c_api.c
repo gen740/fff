@@ -41,6 +41,50 @@ int main(void) {
   assert(!w.ec && w.ptr == dst + 2 && !memcmp(dst, "-0", 2));
   w = fff_to_chars_f64(dst, dst + 1, 0.125);
   assert(w.ec == EOVERFLOW && w.ptr == dst + 1 && dst[0] == '-');
+  char wide[28];
+  memset(wide, '!', sizeof wide);
+  w = fff_to_chars_f64(wide, wide + sizeof wide, 1.25);
+  assert(!w.ec && w.ptr == wide + 4 && !memcmp(wide, "1.25", 4));
+  for (char *q = w.ptr; q != wide + sizeof wide; ++q)
+    assert(*q == '!');
+  w = fff_to_chars_f32(wide, wide + sizeof wide, 1.25f);
+  assert(!w.ec && w.ptr == wide + 4 && !memcmp(wide, "1.25", 4));
+  for (char *q = w.ptr; q != wide + sizeof wide; ++q)
+    assert(*q == '!');
+  w = fff_to_chars_f64(wide, wide + 27, -1.2345678901234568e-250);
+  assert(!w.ec && w.ptr == wide + 24 && wide[27] == '!');
+  assert(!memcmp(wide, "-1.2345678901234568e-250", 24));
+  wide[19] = '!';
+  w = fff_to_chars_f32(wide, wide + 19, 123456792.0f);
+  assert(!w.ec && w.ptr == wide + 9 && wide[19] == '!');
+  assert(!memcmp(wide, "123456792", 9));
+  // Only the returned prefix is live when appending with overwrite.
+  char stream[64];
+  char *end = stream + sizeof stream;
+  w = fff_to_chars_overwrite_f64(stream, end, 1.25);
+  assert(!w.ec && w.ptr == stream + 4);
+  *w.ptr = ',';
+  w = fff_to_chars_overwrite_f32(w.ptr + 1, end, -0.5f);
+  assert(!w.ec && w.ptr == stream + 9 && !memcmp(stream, "1.25,-0.5", 9));
+  w = fff_to_chars_overwrite_i32(stream, end, -2147483647);
+  assert(!w.ec && w.ptr == stream + 11 && !memcmp(stream, "-2147483647", 11));
+  w = fff_to_chars_overwrite_u32(stream, end, UINT32_MAX);
+  assert(!w.ec && w.ptr == stream + 10 && !memcmp(stream, "4294967295", 10));
+  w = fff_to_chars_overwrite_i64(stream, end, INT64_MIN);
+  assert(!w.ec && w.ptr == stream + 20 &&
+         !memcmp(stream, "-9223372036854775808", 20));
+  w = fff_to_chars_overwrite_u64(stream, end, UINT64_MAX);
+  assert(!w.ec && w.ptr == stream + 20 &&
+         !memcmp(stream, "18446744073709551615", 20));
+  w = fff_to_chars_overwrite_u64_base(stream, end, 255, 16);
+  assert(!w.ec && w.ptr == stream + 2 && !memcmp(stream, "ff", 2));
+  memset(stream, '!', sizeof stream);
+  w = fff_to_chars_overwrite_i32_base(stream, end, 42, 1);
+  assert(w.ec == EINVAL && w.ptr == stream);
+  w = fff_to_chars_overwrite_f64(stream, stream + 3, 1.25);
+  assert(w.ec == EOVERFLOW && w.ptr == stream + 3);
+  for (char *q = stream; q != end; ++q)
+    assert(*q == '!');
   const char *p = "-9223372036854775808!";
   int64_t i = 0;
   fff_result r = fff_from_chars_i64(p, p + 21, &i);

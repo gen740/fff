@@ -27,6 +27,7 @@ type-specific timing corpus. Without it, preview the broad correctness corpus.
   --filter KIND  only show whole, partial, invalid or range (requires --type)
   --length N     keep inputs of exactly N bytes after all mutations
   --stages       show the string before mutation -> actual parser input
+  --to-chars     append the output for the parsed value, or skipped on error
   --full         disable the 120-byte preview limit
   --raw          write one complete input as raw bytes with no newline
   --help         show this help
@@ -34,6 +35,7 @@ type-specific timing corpus. Without it, preview the broad correctness corpus.
 Examples:
   ./fuzz --seed 740 --count 20
   ./fuzz --type int64 --seed 740 --stages
+  ./fuzz --type float --seed 740 --count 20 --to-chars
   ./fuzz --type double --hint short_numbers,unpredictable_sign
   ./fuzz --type double --filter invalid --count 100
   ./fuzz --type int64 --filter whole --length 1 --count 1000
@@ -76,10 +78,10 @@ H hints(std::string_view list) {
     list.remove_prefix(comma + 1);
   }
 }
-using Classifier = std::string_view (*)(const std::string &);
+using Classifier = std::string_view (*)(const std::string &, std::string *);
 
 template <class T, auto option, H hint = H::none>
-std::string_view classify(const std::string &s) {
+std::string_view classify(const std::string &s, std::string *output) {
   T value{};
   auto end = s.data() + s.size();
   fff::from_chars_result r;
@@ -91,6 +93,18 @@ std::string_view classify(const std::string &s) {
     return "invalid";
   if (r.ec == std::errc::result_out_of_range)
     return "range";
+  if (output) {
+    char buf[48];
+    auto written = [&] {
+      if constexpr (std::is_integral_v<T>)
+        return fff::to_chars(buf, buf + sizeof buf, value, option);
+      else
+        return fff::to_chars(buf, buf + sizeof buf, value);
+    }();
+    if (!written)
+      fail("to_chars failed");
+    output->assign(buf, written.ptr);
+  }
   return r.ptr == end ? "whole" : "partial";
 }
 
@@ -157,6 +171,7 @@ int main(int argc, char **argv) {
   uint64_t seed = fuzz_default_seed;
   size_t count = 10, skip = 0;
   bool stages = false, full = false, raw = false, count_set = false;
+  bool write_value = false;
   std::optional<size_t> length;
   Profile selected{};
   H hint = H::none;
@@ -186,6 +201,8 @@ int main(int argc, char **argv) {
       length = number<size_t>(value());
     else if (arg == "--stages")
       stages = true;
+    else if (arg == "--to-chars")
+      write_value = true;
     else if (arg == "--full")
       full = true;
     else if (arg == "--raw")
@@ -209,6 +226,8 @@ int main(int argc, char **argv) {
   }
   if (!filter.empty() && !label)
     fail("--filter requires a numeric type");
+  if (write_value && (!label || raw))
+    fail("--to-chars requires a numeric type and cannot be used with --raw");
   if (raw) {
     if (stages || length || !filter.empty() || (count_set && count != 1))
       fail("--raw writes one input and cannot be filtered or show stages");
@@ -231,7 +250,9 @@ int main(int argc, char **argv) {
           std::fwrite(s.data(), 1, s.size(), stdout);
           return;
         }
-        auto kind = label ? label(s) : std::string_view{};
+        std::string output;
+        auto kind = label ? label(s, write_value ? &output : nullptr)
+                          : std::string_view{};
         if (!filter.empty() && kind != filter)
           return;
         if (label)
@@ -241,6 +262,14 @@ int main(int argc, char **argv) {
           std::fputs(" -> ", stdout);
         }
         quote(s, full);
+        if (write_value) {
+          if (output.empty())
+            std::fputs("  skipped", stdout);
+          else {
+            std::fputs("  output ", stdout);
+            quote(output, true);
+          }
+        }
         std::putchar('\n');
       },
       seed, hint);

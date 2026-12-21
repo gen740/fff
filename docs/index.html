@@ -18,7 +18,8 @@
       <p class="nav-label">Documentation</p>
       <ul>
         <li><a href="index.html" aria-current="page">Overview</a></li>
-        <li><a href="benchmarks/index.html">Benchmarks</a></li>
+        <li><a href="benchmarks/index.html">Parsing</a></li>
+        <li><a href="benchmarks/format.html">Formatting</a></li>
       </ul>
     </nav>
     <main id="content" class="page">
@@ -86,6 +87,7 @@
         <p>For a custom decimal point or format in C++, pass <code>fff::parse_options</code> to <code>fff::from_chars_advanced</code>.</p>
         <h2 id="format">Writing numbers</h2>
         <p>Use <code>to_chars</code> to write a number into your own buffer. The result points one byte past the last character. No terminator is added.</p>
+        <p>On success, the ordinary <code>to_chars</code> functions in C and C++ preserve every byte from <code>r.ptr</code> up to the supplied end. See the <a href="benchmarks/format.html">formatting benchmarks</a> for timings on values read by <code>from_chars</code>.</p>
         <figure class="listing"><figcaption>C++20</figcaption>
           <pre tabindex="0"><code><span class="kw">char</span> text[32];
 <span class="kw">auto</span> r = fff::<span class="fn">to_chars</span>(text, text + <span class="kw">sizeof</span> text, -12.375);
@@ -95,6 +97,9 @@
         </figure>
         <p>Include <code>&lt;string_view&gt;</code> to use this example. In C11, call <code>fff_to_chars_f64(text, text + sizeof text, -12.375)</code> and check <code>r.ec == 0</code>. The other suffixes are <code>f32</code>, <code>i32</code>, <code>u32</code>, <code>i64</code> and <code>u64</code>.</p>
         <p>Integers default to decimal. Pass a base from 2 to 36 as the fourth C++ argument or use the C function with <code>_base</code> appended. Floating point uses the shortest decimal that round-trips, choosing fixed notation when the two forms tie in length. A short buffer stays unchanged. The result points to the end and reports <code>std::errc::value_too_large</code> in C++ or <code>EOVERFLOW</code> in C.</p>
+        <h3 id="overwrite">Appending to a buffer</h3>
+        <p>When the unused part of the buffer is scratch space, use <code>fff::to_chars_overwrite</code> or its C counterpart, such as <code>fff_to_chars_overwrite_f64</code>. The text and returned length match <code>to_chars</code>. A successful call may also change bytes in <code>[r.ptr, last)</code>. Start the next field at <code>r.ptr</code> and send only the finished prefix.</p>
+        <p>Both writers accept exact-fit buffers without padding. They stay within the supplied range and leave the buffer unchanged on error.</p>
         <h2 id="hints">Performance hints</h2>
         <p>Both floating-point range APIs in C++ take an optional compile-time hint mask. Combine flags with <code>|</code>. Omit the mask to use the ordinary parser.</p>
         <figure class="listing">

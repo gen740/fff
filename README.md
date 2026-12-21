@@ -49,6 +49,29 @@ Use `<fff/fff.h>` and `<string_view>`. In C11, use `fff_to_result r = fff_to_cha
 
 The writer returns the end of the output without appending a NUL. Insufficient space leaves the buffer unchanged and returns the supplied end with `std::errc::value_too_large` or EOVERFLOW. Float and double support shortest round-trip output, signed zero, inf and nan. NaN payloads are discarded. Precision and explicit floating-point format options are outside this initial API. See the [algorithm and measurements](results/format/README.md).
 
+The ordinary `to_chars` functions in C and C++ preserve every byte in `[r.ptr, last)`. On little-endian targets, supplying at least 19 bytes for float or 27 for double enables block writes. Smaller buffers work when the result fits.
+
+### Appending with to_chars_overwrite
+
+Use `fff::to_chars_overwrite` when the remaining buffer is scratch space. On success it produces the same text and end pointer as `to_chars` and may change any byte in `[r.ptr, last)`. Only publish the bytes before `r.ptr`. Both APIs stay within `[first, last)` and leave the buffer unchanged on failure.
+
+```cpp
+char buf[64];
+char* end = buf + sizeof buf;
+auto a = fff::to_chars_overwrite(buf, end, 1.25);
+if (a && a.ptr != end) {
+    *a.ptr = ',';
+    auto b = fff::to_chars_overwrite(a.ptr + 1, end, 42);
+    if (b) {
+        std::string_view row(buf, b.ptr);  // "1.25,42"
+    }
+}
+```
+
+The C11 functions use the same suffixes, for example `fff_to_chars_overwrite_f64(buf, end, 1.25)` and `fff_to_chars_overwrite_u32_base(buf, end, 255, 16)`. Both APIs support exact-fit buffers and require no padding. See the [paired measurements](results/format/README.md#to_chars_overwrite).
+
+The earlier [register allocation study](results/format/registers/README.md) compares the intrinsic and inline assembly writers on Apple Silicon and Intel. Use `FFF_INTRINSICS` to disable hand-written assembly.
+
 
 ## Interface
 
@@ -109,7 +132,7 @@ On x86-64 with AVX2 and Core i7 or Skylake tuning, Clang uses [16-byte and 32-by
 | `FFF_DISABLE_SIMD` | Scalar decimal scan |
 | `FFF_SWAR` | Packed 64-bit decimal scan, also the default on scalar Wasm |
 | `FFF_PORTABLE` | Disable tuned assembly defaults while keeping target intrinsics |
-| `FFF_STOPS=10` | First-point mask ASM on ARM64 or AVX2 + BMI1. Schedules 1–13 are compared on ARM64 |
+| `FFF_STOPS=10` | First-point mask ASM on ARM64 or x86-64 with AVX + BMI1. Unsupported x86-64 targets fail at compile time. Schedules 1–13 are compared on ARM64 |
 | `FFF_PLANES`, `FFF_FIRST_DOT` | Separate sign planes and the intrinsic first-point rule with FFF_MASK |
 | `FFF_CHAIN=1` through `3` | ARM64 complete 16-byte binary64 window with continuation state |
 | `FFF_RUN64=4`, `FFF_OVERLAP` | ARM64 tail positioning and bounded final overlap with FFF_BLOCK64 |
@@ -128,6 +151,7 @@ The assembly uses GNU syntax and the default AT&T dialect on x86. Use FFF_PORTAB
 ./fuzz --type int64 --seed 740 --skip 253 --count 1 --stages
 ./fuzz --type int64 --count 1000 --length 1 --filter whole
 ./fuzz --type double --hint short_numbers,unpredictable_sign --seed 740 --count 20
+./fuzz --type float --seed 740 --count 20 --to-chars
 ```
 
 With `--type`, the CLI and the timing driver use the same [type-specific generator](bench/fuzz_corpus.h). Replay by type and seed. Ordinary integers sample digit counts uniformly through the maximum width of the type, resampling out-of-range digits at that width. Unsigned inputs omit the minus sign. The float and double mantissas have 1–9 and 1–17 digits respectively. Exponents account for the point position. A single non-digit can interrupt an ordinary input.
@@ -139,6 +163,17 @@ On the ordinary performance corpus, range errors target 5% of generated inputs w
 Without `--type`, the CLI still shows the broader [correctness corpus](tests/fuzz_inputs.h), with lengths from 0 to 64 bytes. Long runs of 2,048 nines stay in the [correctness test](tests/fuzz.cpp) only.
 
 The executable builds on first use with a C++20 compiler. Each line shows the actual input in quotes. A `\xHH` escape represents one byte. Use `--full` for long inputs or `--skip 7 --raw` for one unescaped string without a newline. The seed selects the input sequence. Type labels describe full consumption (whole), successful prefix conversion (partial), invalid syntax (invalid) or a range error (range). The count applies before filtering. See `./fuzz --help` and the [input distribution and integer measurements](results/integers/README.md).
+
+## Time the values read by from_chars
+
+Use `--to-chars` to see the text written for each successful parse, including partial inputs. For example, `"-13@5674"` yields `"-13"`. The parser can round the value, so the output can differ from the original digits. Failed parses are marked `skipped`. The writer receives the parsed value and a writable buffer. Only the write loop is timed.
+
+```sh
+sh bench/format_fuzz.sh native
+python3 bench/format_histograms.py build/format-fuzz/*.csv.gz
+```
+
+The first command fetches the benchmark dependency Żmij v1.2 if needed. Set `ZMIJ_DIR` to an existing checkout. Use `SEED=42 OUT=build/seed42` to measure another stream. See the [offline histograms](docs/benchmarks/format.html) and [method and results](results/format/README.md).
 
 ## Independent correctness checks
 

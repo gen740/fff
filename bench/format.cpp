@@ -18,7 +18,8 @@ struct Slot {
   char bytes[32];
 };
 template <class T, bool custom>
-[[gnu::noinline]] uint64_t write_batch(const T *x, Slot *dst) {
+[[gnu::noinline]] uint64_t write_batch(const T *x, Slot *dst,
+                                       uint8_t *lengths) {
   uint64_t sum = 0;
   for (size_t i = 0; i < width; i++) {
     auto p = dst[i].bytes;
@@ -28,6 +29,7 @@ template <class T, bool custom>
       else
         return std::to_chars(p, p + 32, x[i]);
     }();
+    lengths[i] = uint8_t(r.ptr - p);
     sum += uint64_t(r.ptr - p) + unsigned(r.ec);
   }
   return sum;
@@ -63,17 +65,22 @@ template <class T> void measure(const char *label) {
       memset(output, 0, sizeof output);
       long long ns[2];
       uint64_t sum[2];
+      uint8_t lengths[2][width];
       unsigned first = order() & 1;
       for (unsigned id : {first, first ^ 1u}) {
         auto fn = id ? write_batch<T, true> : write_batch<T, false>;
         auto start = Clock::now();
-        sum[id] = fn(x, output[id]);
+        sum[id] = fn(x, output[id], lengths[id]);
         ns[id] = std::chrono::duration_cast<std::chrono::nanoseconds>(
                      Clock::now() - start)
                      .count();
       }
-      if (sum[0] != sum[1] || memcmp(output[0], output[1], sizeof output[0]))
+      if (sum[0] != sum[1] || memcmp(lengths[0], lengths[1], width))
         std::abort();
+      // Scratch bytes beyond the returned pointer are not output.
+      for (size_t i = 0; i < width; ++i)
+        if (memcmp(output[0][i].bytes, output[1][i].bytes, lengths[0][i]))
+          std::abort();
       if (round >= 0)
         std::printf("%s,%d,%d,%lld,%lld\n", label, round, batch, ns[0], ns[1]);
     }
