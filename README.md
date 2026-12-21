@@ -68,7 +68,7 @@ if (a && a.ptr != end) {
 }
 ```
 
-The C11 functions use the same suffixes, for example `fff_to_chars_overwrite_f64(buf, end, 1.25)` and `fff_to_chars_overwrite_u32_base(buf, end, 255, 16)`. Both APIs support exact-fit buffers and require no padding. See the [paired measurements](results/format/README.md#to_chars_overwrite).
+The C11 functions use the same suffixes, for example `fff_to_chars_overwrite_f64(buf, end, 1.25)` and `fff_to_chars_overwrite_u32_base(buf, end, 255, 16)`. Both APIs support exact-fit buffers and require no padding. [Compare both writers](https://gen740.github.io/fff/benchmarks/format.html#gain-arm64-double-mixed-pairs) or inspect the [paired measurements](results/format/README.md#to_chars_overwrite).
 
 The earlier [register allocation study](results/format/registers/README.md) compares the intrinsic and inline assembly writers on Apple Silicon and Intel. Use `FFF_INTRINSICS` to disable hand-written assembly.
 

@@ -54,6 +54,8 @@ a, summary { color: var(--accent); text-underline-offset: .2em; }
 .page:has(#cpp:target) a[href="#cpp"],
 .page:has(#c:target) a[href="#c"],
 .page:has(#result:target) a[href="#result"],
+.page:has(#format:target) a[href="#format"],
+.page:has(#overwrite:target) a[href="#overwrite"],
 .page:has(#hints:target) a[href="#hints"],
 .panel:has(.selection:target) .outline li:first-child a,
 .panel:has(.baseline:target) .outline a[href^="#plots-"],
@@ -148,7 +150,19 @@ h3 { scroll-margin-top: 1.2rem; margin: 1.6rem 0 .5rem; }
 .panel.advanced-batches:has(:target) ~ .matrix-body.advanced-batches { display: block; }
 .formatting:not(:has(.panel :target)) > .matrix-body.write-pairs,
 .panel.write-pairs:has(:target) ~ .matrix-body.write-pairs,
-.panel.write-batches:has(:target) ~ .matrix-body.write-batches { display: block; }
+.panel.write-batches:has(:target) ~ .matrix-body.write-batches,
+.panel.overwrite-pairs:has(:target) ~ .matrix-body.overwrite-pairs,
+.panel.overwrite-batches:has(:target) ~ .matrix-body.overwrite-batches,
+.panel.gain-pairs:has(:target) ~ .matrix-body.gain-pairs,
+.panel.gain-batches:has(:target) ~ .matrix-body.gain-batches { display: block; }
+.formatting .choices[aria-label="Compare"] { flex-basis: 100%; }
+.repo[href="overwrite.csv"],
+body:has(.formatting .panel:not(.write-pairs, .write-batches) :target) .repo[href="format.csv"] { display: none; }
+body:has(.formatting .panel:not(.write-pairs, .write-batches) :target) .repo[href="overwrite.csv"] { display: block; }
+@container (width > 52rem) {
+  .formatting .charts figure { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+  .formatting .charts .legend { align-content: center; }
+}
 .controls, .choices, .legend { display: flex; flex-wrap: wrap; align-items: center; }
 .controls { background: var(--soft); border: 1px solid var(--rule); border-radius: .58rem; padding: .75rem 1rem; gap: .7rem 1.5rem; }
 .choices { gap: .32rem; font-size: .95rem; }

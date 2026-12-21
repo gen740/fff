@@ -33,7 +33,9 @@
             </ul>
           </li>
           <li><a href="#result">Reading the result</a></li>
-          <li><a href="#format">Writing numbers</a></li>
+          <li><a href="#format">Writing numbers</a>
+            <ul><li><a href="#overwrite">Appending to a buffer</a></li></ul>
+          </li>
           <li><a href="#hints">Performance hints</a></li>
         </ul>
       </nav>
@@ -99,7 +101,7 @@
         <p>Integers default to decimal. Pass a base from 2 to 36 as the fourth C++ argument or use the C function with <code>_base</code> appended. Floating point uses the shortest decimal that round-trips, choosing fixed notation when the two forms tie in length. A short buffer stays unchanged. The result points to the end and reports <code>std::errc::value_too_large</code> in C++ or <code>EOVERFLOW</code> in C.</p>
         <h3 id="overwrite">Appending to a buffer</h3>
         <p>When the unused part of the buffer is scratch space, use <code>fff::to_chars_overwrite</code> or its C counterpart, such as <code>fff_to_chars_overwrite_f64</code>. The text and returned length match <code>to_chars</code>. A successful call may also change bytes in <code>[r.ptr, last)</code>. Start the next field at <code>r.ptr</code> and send only the finished prefix.</p>
-        <p>Both writers accept exact-fit buffers without padding. They stay within the supplied range and leave the buffer unchanged on error.</p>
+        <p>Both writers accept exact-fit buffers without padding. They stay within the supplied range and leave the buffer unchanged on error. <a href="benchmarks/format.html#gain-arm64-double-mixed-pairs">Compare both writers on the same inputs</a>.</p>
         <h2 id="hints">Performance hints</h2>
         <p>Both floating-point range APIs in C++ take an optional compile-time hint mask. Combine flags with <code>|</code>. Omit the mask to use the ordinary parser.</p>
         <figure class="listing">

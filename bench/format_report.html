@@ -12,6 +12,7 @@
     <a class="brand" href="../index.html"><span class="mark" aria-hidden="true"></span>fff</a>
     <a class="doc-link" href="../index.html">Documentation</a>
     <a class="repo" href="format.csv" download>Summary CSV ↓</a>
+    <a class="repo" href="overwrite.csv" download>Overwrite CSV ↓</a>
   </div></header>
   <div class="shell">
     <nav class="rail" aria-label="Pages">
@@ -24,18 +25,19 @@
     </nav>
     <main id="content" class="report formatting">
       <header class="report-heading">
-        <p class="eyebrow">to_chars · seed 740</p>
+        <p class="eyebrow">to_chars · to_chars_overwrite · seed 740</p>
         <h1>Formatting benchmarks</h1>
-        <p class="lead">Both writers receive the same values from the <a href="index.html">parsing benchmark</a>. We time only the conversion back to text.</p>
+        <p class="lead">Compare the two fff writers with each other or with Żmij and <code>std::to_chars</code>. We time only the conversion of <a href="index.html">parsed values</a> back to text.</p>
       </header>
 @CONTENT@
       <div class="method-body">
         <p>Each profile starts with one million strings. We keep every successful parse in its original batch, including prefixes. For example, <code>-13@5674</code> yields <code>-13</code>. A float read from <code>-153732.393</code> writes back as <code>-153732.39</code>. The stored value determines the output.</p>
-        <p>Mixed and decimal inputs vary the number of digits. Short uses the parser’s short_numbers corpus. The writers receive only the values. Neither receives a hint or the source text.</p>
+        <p>Mixed and decimal inputs vary the number of digits. Short uses the parser’s <code>short_numbers</code> corpus. The writers receive only the values.</p>
         <p>Each batch covers 1,000 original strings. We divide elapsed time by the number successfully parsed in that batch. Each writer gets a 48-byte buffer per value. We shuffle the batches and randomize which writer runs first on each of nine passes after warm-up.</p>
         <p>Choose <b>All 9,000 runs</b> to see every pair. Choose <b>1,000 batch medians</b> to take each writer’s median time over the nine passes before computing the ratio. Outer bins include outliers.</p>
         <p>We compare floats and doubles with Żmij v1.2 and decimal integers with <code>std::to_chars</code>. We check the input parser against <code>std::from_chars</code>, compare fff output byte for byte with <code>std::to_chars</code> and verify both outputs round-trip before timing.</p>
-        <p>We also check that fff leaves the bytes after each result intact. Żmij can use the rest of the 48-byte slot as temporary space. We time its public API directly. The checks run outside the timed loops.</p>
+        <p>The original <a href="format.csv" download>to_chars measurements</a> time two writers. The <a href="overwrite.csv" download>overwrite measurements</a> insert <code>to_chars_overwrite</code> at a random position among the other two writers. Each chart compares times from the same run. The charts use seed 740. The overwrite CSV also includes seed 42.</p>
+        <p>We check that <code>fff::to_chars</code> preserves the bytes after the result and that both fff writers return identical text and lengths. <a href="../index.html#overwrite">to_chars_overwrite</a> and Żmij can use the unused part of each 48-byte slot. All checks run outside the timed loops.</p>
       </div>
     </main>
   </div>

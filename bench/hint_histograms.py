@@ -258,7 +258,7 @@ def charts(cell, mode, comparison=0):
     return chart_pair(cell["axis"], a, b, r, mode, name_a, name_b)
 
 
-def chart_pair(axis, a, b, r, mode, name_a, name_b):
+def chart_pair(axis, a, b, r, mode, name_a, name_b, ratio_axis=RATIO):
     n = sum(r["bins"])
     wins, ties = r["wins"], r["ties"]
     other = n - wins - ties
@@ -276,7 +276,7 @@ def chart_pair(axis, a, b, r, mode, name_a, name_b):
   <figcaption>Median speedup <strong>{r["p50"]:.3f}×</strong></figcaption>
   <div class="legend"><span class="blue">{name_a} faster <b>{100 * other / n:.1f}%</b></span>
     <span class="orange">{name_b} faster <b>{100 * wins / n:.1f}%</b></span></div>
-  {plot(RATIO, [r], True)}
+  {plot(ratio_axis, [r], True)}
   <div class="foot">Each ratio divides {name_a} time by {name_b} time.
   <b class="orange">{name_b}</b> finished first in <b>{wins:,}</b> of {n:,} {unit} ({ties:,} {"tie" if ties == 1 else "ties"}).</div>
 </figure>

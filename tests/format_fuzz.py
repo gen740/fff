@@ -16,16 +16,21 @@ panels = dict(re.findall(r'<div class="selection" id="([^"]+)">(.*?)'
                          r'<h2 class="matrix-title"', html, re.S))
 with (folder / "format.csv").open() as src:
     rows = list(csv.DictReader(src))
-assert len(rows) == 96 and len(panels) == 64
-for row in rows:
-    if row["target"].endswith("-one"):
-        continue
+assert len(rows) == 96 and len(panels) == 192
+
+
+def check_panel(row, prefix, numerator, denominator, ratio):
     key = "-".join(row[k] for k in ("target", "type", "profile", "aggregation"))
-    panel = panels.pop(key)
-    assert f'<strong>{float(row["ratio_p50"]):.3f}×</strong>' in panel
+    panel = panels.pop(prefix + key)
+    speedup = float(row[ratio])
+    assert f'<strong>{speedup:.3f}×</strong>' in panel
+    for name in (numerator, denominator):
+        assert f'<b>{float(row[name + "_p50_ns"]):.3f} ns</b>' in panel
     assert f'{int(row["written"]):,} values written' in panel
     assert f'{int(row["partial"]):,} successful prefixes' in panel
     choices = dict(re.findall(r'<nav class="choices" aria-label="([^"]+)">(.*?)</nav>', panel))
+    assert re.findall(r'href="#([^"]+)"', choices["Compare"]) == [key, "overwrite-" + key, "gain-" + key]
+    assert f'href="#{prefix}{key}" aria-current="page"' in choices["Compare"]
     assert choices["Type"].count("<a ") == 6 and choices["Target"].count("<a ") == 4
     assert ("Inputs" in choices) == (row["type"] in ("float", "double"))
     assert all(group.count('aria-current="page"') == 1 for group in choices.values())
@@ -33,6 +38,21 @@ for row in rows:
     left = re.search(r'class="rule" d="M([\d.]+) ', time)[1]
     zero = re.search(r'<text x="([\d.]+)" [^>]*>0</text>', time)[1]
     assert float(left) == float(zero)
+    ticks = [float(v) for v in re.findall(r'>([\d.]+)×</text>', panel)]
+    assert min(ticks) <= 1 <= max(ticks) and min(ticks) <= speedup <= max(ticks)
+
+
+for row in rows:
+    if not row["target"].endswith("-one"):
+        check_panel(row, "", "reference", "fff", "ratio_p50")
+overwrite = Path("results/format/overwrite")
+assert (folder / "overwrite.csv").read_bytes() == (overwrite / "summary.csv").read_bytes()
+with (folder / "overwrite.csv").open() as src:
+    summary = list(csv.DictReader(src))
+for row in summary:
+    if row["seed"] == "740":
+        check_panel(row, "overwrite-", "reference", "overwrite", "reference_over_overwrite_p50")
+        check_panel(row, "gain-", "fff", "overwrite", "fff_over_overwrite_p50")
 assert not panels
 
 with gzip.open("results/format/fuzz/arm64.csv.gz", "rt") as source:
@@ -58,12 +78,9 @@ for row in rows:
     values = [ast.literal_eval(s.split("  output ")[1]) for s in lines if "  output " in s]
     assert len(values) == int(sample["written"])
     assert sum(map(len, values)) == int(sample["fff_bytes"])
-print("Verified 64 formatting views, per-success times and 8 CLI batch replays")
+print("Verified 192 formatting views, per-success times and 8 CLI batch replays")
 
 # The optional third writer must preserve the original inputs and order.
-overwrite = Path("results/format/overwrite")
-with (overwrite / "summary.csv").open() as src:
-    summary = list(csv.DictReader(src))
 for path in sorted(overwrite.glob("*.csv.gz")):
     target = path.name.split(".")[0]
     runs = {}
