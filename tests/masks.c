@@ -16,7 +16,17 @@ static void check(const char *p, int len) {
     while (n < len && p[n] >= '0' && p[n] <= '9')
       m = m * 10 + (unsigned)(p[n++] - '0');
   }
+#if defined(FFF_STOPS) || defined(FFF_MASK) || defined(FFF_NIBBLE)
+  // Archived candidates in bench/check-arm.sh use the original signature.
   fff_prefix h = fff_head(p, p + len, false, len == 16, false);
+#else
+  bool exponent = false;
+  fff_prefix h = fff_head(p, p + len, len == 16, &exponent);
+#ifdef CHECK_EXPONENT_MASK
+  if (n && n < 16)
+    assert(exponent == (n < len && (p[n] == 'e' || p[n] == 'E')));
+#endif
+#endif
   assert(m == h.m && dot == h.point && n == h.n);
 }
 
@@ -36,7 +46,12 @@ int main(void) {
       check(p, 16);
     }
   }
-  for (int n = 4; n <= 16; n++)
+#ifdef CHECK_EXPONENT_MASK
+  const int minimum = 1;
+#else
+  const int minimum = 4;
+#endif
+  for (int n = minimum; n <= 16; n++)
     for (int neg = 0; neg < 2; neg++)
       for (int a = neg; a < n; a++)
         for (int b = neg; b < n; b++)

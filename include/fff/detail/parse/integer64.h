@@ -64,18 +64,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
   const size_t n = (size_t)(end - p);
 #ifdef FFF_INTEL_CLANG_AVX2
   if (!is_unsigned && n - 2 <= 14) {
-    // Two adjacent masks share one cache line. Fill lanes 0..2 with
-    // complete dwords and assemble the last 0..4 bytes in lane 3.
-    const unsigned char *row = fff_i64_window[n];
-    const char *pair = p + ((n - 2) & ~(size_t)3);
-    __m128i mask = _mm_load_si128((const __m128i *)row);
-    __m128i bytes = _mm_maskload_epi32((const int *)p, mask);
-    __asm__("vpinsrw {$6,%1,%0,%0|%0,%0,%1,6}\n"
-            "vpinsrw {$7,%2,%0,%0|%0,%0,%2,7}\n"
-            "vpshufb {%3,%0,%0|%0,%0,%3}"
-            : "+&x"(bytes)
-            : "m"(*(const char (*)[2])pair), "m"(*(const char (*)[2])(end - 2)),
-              "m"(*(const char (*)[16])(row + 16)));
+    __m128i bytes = fff_x86_window(p, end);
     fff_prefix a = fff_x86_integer_reduce(bytes, sign);
     if (FFF_I64_UNLIKELY(a.n <= (int)sign))
       FFF_RETURN(p, EINVAL, 0);

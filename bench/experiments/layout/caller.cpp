@@ -1,5 +1,13 @@
 #include "caller.h"
+#include <bit>
+#include <type_traits>
+#ifdef BENCH_FAST_FLOAT
+#include "../../reference/v9/fast_float/fast_float.h"
+namespace parser = fast_float;
+#else
 #include <fff/fff.h>
+namespace parser = fff;
+#endif
 // Each object has its own copy of the inline functions and lookup tables.
 namespace VARIANT {
 template <class T>
@@ -10,7 +18,7 @@ static inline __attribute__((always_inline)) uint64_t read(const char *data,
   for (size_t i = 0; i < n; ++i) {
     T value = 42;
     auto p = data + s[i].start;
-    auto r = fff::from_chars(p, p + s[i].length, value);
+    auto r = parser::from_chars(p, p + s[i].length, value);
     using U = std::conditional_t<sizeof(T) == 4, uint32_t, uint64_t>;
     sum += std::bit_cast<U>(value) + uint64_t(r.ptr - p) + unsigned(r.ec);
   }

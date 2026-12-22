@@ -15,26 +15,30 @@ FFF_INLINE uint64_t fff_arm_digits(uint8x16_t digits) {
   return halves[0] * 100000000 + halves[1];
 }
 #endif
-#ifdef FFF_APPLE_NEON
-FFF_INLINE void fff_mask_intrinsic(uint8x16_t bytes, bool neg,
-                                   uint8x16_t *digits, int *point, int *stop) {
-  *digits = vsubq_u8(bytes, vdupq_n_u8(48));
-  uint8x16_t bad = vcgtq_u8(*digits, vdupq_n_u8(9));
-  uint8x16_t points = vceqq_u8(bytes, vdupq_n_u8(46));
-  uint64_t mask =
-      vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(bad), 4))[0] &
-      (0x1111111111111111ULL ^ (uint64_t)neg);
-  uint64_t matches =
-      vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(points), 4))[0];
-  int dot = fff_ctz(mask) / 4;
-  int n = (int)fff_ctz(mask & ~(matches & (0 - matches))) / 4;
-  *point = dot;
-  *stop = n;
+#ifdef FFF_INTEL_CLANG_AVX2
+// Load 2..16 bytes, zero-filling unused lanes. All unmasked accesses stay
+// within the span, including the two overlapping pairs for lengths 2 and 3.
+FFF_FORCE FFF_INLINE __m128i fff_x86_window(const char *p, const char *end) {
+  const size_t n = (size_t)(end - p);
+  // Fill lanes 0..2 with complete dwords and assemble the last 0..4 bytes in
+  // lane 3.
+  const unsigned char *row = fff_i64_window[n];
+  const char *pair = p + ((n - 2) & ~(size_t)3);
+  __m128i mask = _mm_load_si128((const __m128i *)row);
+  __m128i bytes = _mm_maskload_epi32((const int *)p, mask);
+  __asm__("vpinsrw {$6,%1,%0,%0|%0,%0,%1,6}\n"
+          "vpinsrw {$7,%2,%0,%0|%0,%0,%2,7}\n"
+          "vpshufb {%3,%0,%0|%0,%0,%3}"
+          : "+&x"(bytes)
+          : "m"(*(const char (*)[2])pair), "m"(*(const char (*)[2])(end - 2)),
+            "m"(*(const char (*)[16])(row + 16)));
+  return bytes;
 }
 #endif
-FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
-                               bool integer_only, bool full, bool single) {
-  (void)single;
+
+FFF_INLINE fff_prefix fff_head(const char *p, const char *end, bool full,
+                               bool *exponent) {
+  const bool integer_only = !exponent;
   (void)integer_only;
   ptrdiff_t len = end - p;
 
@@ -43,7 +47,16 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
 #if defined(__aarch64__)
   uint8x16_t bytes;
   if (full)
-    bytes = vld1q_u8((const uint8_t *)(p));
+    bytes = vld1q_u8((const uint8_t *)p);
+#ifdef FFF_APPLE_NEON
+  else if (len < 4) {
+    // Three bounded byte loads cover any nonempty span up to three bytes.
+    uint32_t word = (uint8_t)p[0] | ((uint32_t)(uint8_t)p[len / 2] << 8) |
+                    ((uint32_t)(uint8_t)end[-1] << 16);
+    word &= (1u << (8 * len)) - 1;
+    bytes = vreinterpretq_u8_u32(vsetq_lane_u32(word, vdupq_n_u32(0), 0));
+  }
+#endif
   else {
     if (len >= 8)
       bytes = vcombine_u8(vld1_u8((const uint8_t *)(p)),
@@ -60,11 +73,8 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
 #ifdef FFF_APPLE_NEON
   uint8x16_t d;
   int dot, n;
-  // The matched intrinsic implementation ties the scheduled mask on binary32.
-  if (single)
-    fff_mask_intrinsic(bytes, neg, &d, &dot, &n);
-  else
-    fff_stops(bytes, &d, neg, &dot, &n);
+  // Integer callers use fff_swar on this target.
+  fff_stops(bytes, &d, neg, &dot, &n, exponent);
 #else
   uint8x16_t d = vsubq_u8(bytes, vdupq_n_u8(48));
   uint8x16_t bad = vcgtq_u8(d, vdupq_n_u8(9));
@@ -89,6 +99,14 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
   const unsigned stride = 1;
 #else
   __m128i bytes;
+#ifdef FFF_INTEL_CLANG_AVX2
+  if (len == 1)
+    bytes = _mm_cvtsi32_si128((uint8_t)*p);
+  else if (!full)
+    bytes = fff_x86_window(p, end);
+  else
+    bytes = _mm_loadu_si128((const __m128i *)p);
+#else
   if (full)
     bytes = _mm_loadu_si128((const __m128i *)(p));
   else {
@@ -104,15 +122,33 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
     bytes = _mm_shuffle_epi8(
         bytes, _mm_loadu_si128((const __m128i *)(fff_splice[len])));
   }
+#endif
   __m128i d = _mm_sub_epi8(bytes, _mm_set1_epi8('0'));
   // Rotating the unsigned range by 128 maps digits to [-128,-119].
   __m128i biased = _mm_add_epi8(d, _mm_set1_epi8(-128));
   unsigned mask = (unsigned)(_mm_movemask_epi8(
       _mm_cmpgt_epi8(biased, _mm_set1_epi8(-119))));
   mask |= 1u << 16;
+#ifndef FFF_INTEL_CLANG_AVX2
   const unsigned stride = 1;
 #endif
-#ifndef FFF_APPLE_NEON
+#endif
+#ifdef FFF_INTEL_CLANG_AVX2
+  // Remove only the first point from the stop mask, leaving any earlier
+  // delimiter intact. Check E/e in the stopping lane in the same window.
+  mask &= ~(unsigned)neg;
+  unsigned points =
+      (unsigned)_mm_movemask_epi8(_mm_cmpeq_epi8(bytes, _mm_set1_epi8('.')));
+  int dot = (int)fff_ctz(mask);
+  unsigned stops = mask & ~(points & (0u - points));
+  int n = integer_only ? dot : (int)fff_ctz(stops);
+  if (!integer_only) {
+    __m128i lower = _mm_or_si128(bytes, _mm_set1_epi8(32));
+    unsigned matches =
+        (unsigned)_mm_movemask_epi8(_mm_cmpeq_epi8(lower, _mm_set1_epi8('e')));
+    *exponent = (matches & stops & (0u - stops)) != 0;
+  }
+#elif !defined(FFF_APPLE_NEON)
   mask &= ~(uint64_t)(neg);
   int dot = fff_ctz(mask) / stride;
   int second = fff_ctz(mask & (mask - 1)) / stride;
@@ -124,7 +160,10 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
     return fff_empty_prefix();
 #if defined(__aarch64__)
 #ifdef FFF_APPLE_NEON
-  uint8x16_t control = vld1q_u8(fff_indices[neg][n][dot]);
+  // The only non-digit retained by the unsigned shuffle is a leading
+  // minus. Its digit value is -3, so clamp it to zero.
+  d = vreinterpretq_u8_s8(vmaxq_s8(vreinterpretq_s8_u8(d), vdupq_n_s8(0)));
+  uint8x16_t control = vld1q_u8(fff_indices[0][n][dot]);
 #else
   const unsigned char *idx = fff_indices[0][n - neg][dot - neg];
   uint8x16_t control = vaddq_u8(vld1q_u8(idx), vdupq_n_u8(neg));
@@ -143,7 +182,13 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
   uint64_t m = (uint64_t)(wasm_u32x4_extract_lane(halves, 0)) * 100000000 +
                wasm_u32x4_extract_lane(halves, 1);
 #else
+#ifdef FFF_INTEL_CLANG_AVX2
+  // Saturation turns the optional minus into a leading zero.
+  d = _mm_subs_epu8(bytes, _mm_set1_epi8('0'));
+  const unsigned char *idx = fff_indices[0][n][dot];
+#else
   const unsigned char *idx = fff_indices[neg][n][dot];
+#endif
   __m128i control = _mm_loadu_si128((const __m128i *)(idx));
   __m128i digits = _mm_shuffle_epi8(d, control);
   __m128i pairs = _mm_maddubs_epi16(digits, _mm_set1_epi16(0x010a));

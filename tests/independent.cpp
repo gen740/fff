@@ -1,5 +1,6 @@
 // Independent decimal grammar and libc conversion checks for the default API.
 // No generated input contains hex, NaN, whitespace, leading plus or inf.
+#include <bit>
 #include <charconv>
 #include <cmath>
 #include <cstdio>
@@ -49,6 +50,24 @@ template <class T> void integer(std::mt19937_64 &rng) {
     std::abort();
 }
 int main() {
+  // Exact halfway cases and near misses at the 13-byte prefix limit.
+  for (auto text :
+       {"16777217", "16777219", "8388608.5", "8388609.5", "-0.0000000000",
+        "0.50033852458", "0.50014975667", "1.00018876791", "1.00029951334"}) {
+    test<float>(text);
+    test<float>(std::string(text) + "!E+9");
+  }
+  // Both longer inputs would round to the wrong neighbor via binary64.
+  // In [0.5, 1) the integer significand is round_even(decimal * 2^24).
+  auto check_bits = [](std::string text, uint32_t bits) {
+    float value = 0;
+    auto end = text.data() + text.size();
+    auto r = fff::from_chars(text.data(), end, value);
+    if (!r || r.ptr != end || std::bit_cast<uint32_t>(value) != bits)
+      std::abort();
+  };
+  check_bits("0.50002321600914", 0x3f000185);
+  check_bits("0.50003781914711", 0x3f00027b);
   std::mt19937_64 rng(3791);
   for (int i = 0; i < 300000; i++) {
     std::string s = rng() % 2 ? "-" : "";

@@ -91,18 +91,21 @@ FFF_COLD_FN bool fff_above(const FFF_CHAR *p, const FFF_CHAR *last,
   return odd;
 }
 
+// With normal_only, the input is a complete decimal with at most 19
+// digits and no exponent. A nonzero result is normal in either precision.
 FFF_TEMPLATE
-FFF_FORCE FFF_CX FFF_RESULT fff_binary(const FFF_CHAR *start,
-                                       const FFF_CHAR *digits_end,
-                                       const FFF_CHAR *next, FFF_CHAR dot,
-                                       uint64_t m, int64_t q, bool tail,
-                                       bool neg, bool single) {
+FFF_FORCE FFF_CX FFF_RESULT fff_binary_core(const FFF_CHAR *start,
+                                            const FFF_CHAR *digits_end,
+                                            const FFF_CHAR *next, FFF_CHAR dot,
+                                            uint64_t m, int64_t q, bool tail,
+                                            bool neg, bool single,
+                                            bool normal_only) {
   const int f = single ? 23 : 52;
   const int bias = single ? 127 : 1023;
   const uint64_t inf = (uint64_t)(2 * bias + 1) << f;
   uint64_t bits = 0;
-  if (m && q >= -342) {
-    if (q > 308)
+  if (m && (normal_only || q >= -342)) {
+    if (!normal_only && q > 308)
       bits = inf;
     else {
       int z = fff_clz(m);
@@ -112,13 +115,28 @@ FFF_FORCE FFF_CX FFF_RESULT fff_binary(const FFF_CHAR *start,
       // nonnegative dividend on all C implementations.
       int e = (int)(((q * 1741647 + 1200LL * 524288) >> 19) - 1200) + top + 1 -
               z; // floor(log2(value))
-      if ((unsigned)(e + bias - 1) < (unsigned)(2 * bias)) {
+      if (normal_only || (unsigned)(e + bias - 1) < (unsigned)(2 * bias)) {
+#ifdef FFF_INTEL_CLANG_AVX2
+        // Normalize once so rounding uses constant shifts. Shifting the
+        // lower bound left by one also doubles the worst-case error.
+        h <<= 63 - top;
+        unsigned shift = 63 - f;
+        unsigned error = tail ? 34u : 2u;
+#else
         unsigned shift = top - f;
-        uint64_t half = (uint64_t)(1) << (shift - 1);
+        unsigned error = tail ? 17u : 1u;
+#endif
+        uint64_t half = (uint64_t)1 << (shift - 1);
         uint64_t rem = h & (half * 2 - 1);
         uint64_t sig = h >> shift;
-        bool up = rem > half;
-        if (half - rem <= (tail ? 17u : 1u)) {
+#ifdef FFF_INTEL_CLANG_AVX2
+        // Round up on a set guard bit. Resolve possible ties below.
+        uint64_t rounded = ((h >> (shift - 1)) + 1) >> 1;
+#else
+        uint64_t rounded = sig + (rem > half);
+#endif
+        if (half - rem <= error) {
+          bool up;
           uint64_t norm = m << z, lo = norm * fff_factors[q + 342];
           if (rem == half && lo)
             up = true;
@@ -127,9 +145,9 @@ FFF_FORCE FFF_CX FFF_RESULT fff_binary(const FFF_CHAR *start,
           else
             up = fff_above(start, digits_end, dot, m, (int)(q), sig, e - f - 1,
                            sig & 1);
+          rounded = sig + up;
         }
-        bits =
-            ((uint64_t)(e + bias - 1) << f) + (uint64_t)(sig) + (uint64_t)(up);
+        bits = ((uint64_t)(e + bias - 1) << f) + rounded;
       } else if (e > bias)
         bits = inf;
       else {
@@ -152,7 +170,18 @@ FFF_FORCE FFF_CX FFF_RESULT fff_binary(const FFF_CHAR *start,
       }
     }
   }
-  FFF_RESULT result = {next, m && (bits == 0 || bits == inf) ? ERANGE : 0,
-                       bits | ((uint64_t)neg << (single ? 31 : 63))};
+  FFF_RESULT result = {
+      next, !normal_only && m && (bits == 0 || bits == inf) ? ERANGE : 0,
+      bits | ((uint64_t)neg << (single ? 31 : 63))};
   return result;
+}
+
+FFF_TEMPLATE
+FFF_FORCE FFF_CX FFF_RESULT fff_binary(const FFF_CHAR *start,
+                                       const FFF_CHAR *digits_end,
+                                       const FFF_CHAR *next, FFF_CHAR dot,
+                                       uint64_t m, int64_t q, bool tail,
+                                       bool neg, bool single) {
+  return fff_binary_core(start, digits_end, next, dot, m, q, tail, neg, single,
+                         false);
 }

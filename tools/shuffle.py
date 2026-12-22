@@ -66,7 +66,7 @@ for n in range(21):
 s += "};\n#undef FFF_ALIGN32\n#endif\nFFF_DATA unsigned char fff_indices[][17][17][16] = {\n"
 for sign in range(2):
     if sign:
-        s += "#if !defined(__aarch64__) || defined(FFF_APPLE_NEON)\n"
+        s += "#if !defined(__aarch64__) && !defined(FFF_INTEL_CLANG_AVX2)\n"
     s += "{\n"
     for n in range(17):
         s += "{\n"

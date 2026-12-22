@@ -29,13 +29,22 @@ FFF_CX const FFF_CHAR *fff_spaces(const FFF_CHAR *p, const FFF_CHAR *end,
       ++p;
   return p;
 }
+// Integer callers pass NULL. The tuned decimal scanners also report an
+// exponent marker at the first stop inside the 16-byte window.
 FFF_TEMPLATE
 FFF_FORCE FFF_CX fff_prefix fff_initial(const FFF_CHAR *p, const FFF_CHAR *end,
-                                        bool integer_only, bool single) {
+                                        bool single, bool *exponent) {
+  const bool integer_only = !exponent;
   (void)single;
+  (void)integer_only;
   FFF_IF(FFF_NARROW) {
-    (void)integer_only;
-    if (!FFF_CONSTANT() && end - p >= 4) {
+#if defined(FFF_APPLE_NEON) || defined(FFF_INTEL_CLANG_AVX2)
+    // Decimal callers have already checked that the span is nonempty.
+    bool enough = !integer_only || end - p >= 4;
+#else
+    bool enough = end - p >= 4;
+#endif
+    if (!FFF_CONSTANT() && enough) {
 #if defined(FFF_SWAR) && !defined(FFF_DISABLE_SIMD)
       return fff_swar(p, end, integer_only);
 #elif defined(FFF_HAS_VECTOR)
@@ -49,7 +58,7 @@ FFF_FORCE FFF_CX fff_prefix fff_initial(const FFF_CHAR *p, const FFF_CHAR *end,
       if (single)
         return fff_swar(p, end, integer_only);
 #endif
-      return fff_head(p, end, integer_only, end - p >= 16, single);
+      return fff_head(p, end, end - p >= 16, exponent);
 #endif
     }
   }
@@ -145,6 +154,9 @@ FFF_DATA uint32_t fff_ten[] = {1, 10, 100, 1000, 10000};
 typedef struct {
   uint32_t part, count;
 } fff_fragment;
+FFF_INLINE bool fff_four_digits(uint32_t x) {
+  return !(((x + 0x46464646u) | (x - 0x30303030u)) & 0x80808080u);
+}
 FFF_INLINE uint32_t fff_reduce_four(uint32_t x) {
   uint32_t pairs = (x * 10 + (x >> 8)) & 0x00ff00ffu;
   return (pairs & 255) * 100 + (pairs >> 16);
@@ -165,6 +177,27 @@ FFF_TEMPLATE
 FFF_FORCE FFF_CX int64_t fff_exponent(const FFF_CHAR **cursor,
                                       const FFF_CHAR *end) {
   const FFF_CHAR *t = *cursor;
+#ifdef FFF_INTEL_CLANG_AVX2
+  FFF_IF(FFF_NARROW) {
+    // A complete signed suffix such as e+7 or E-123. Read from both
+    // ends before resolving the sign. Shorter suffixes have zero weights
+    // for the overlapping loads. In e+7 the middle byte is the sign.
+    if (!FFF_CONSTANT() && (size_t)(end - t) - 3 < 3) {
+      unsigned n = (unsigned)(end - t) - 2;
+      unsigned first = (unsigned char)t[2] - '0';
+      unsigned middle = (unsigned char)end[-2] - '0';
+      unsigned last = (unsigned char)end[-1] - '0';
+      bool neg = t[1] == '-';
+      if (((*t | 32) == 'e') & (neg | (t[1] == '+')) & (first < 10) &
+          ((middle < 10) | (n < 3)) & (last < 10)) {
+        unsigned weight = n == 3 ? 100 : n == 2 ? 10 : 0;
+        int value = (int)(first * weight + middle * (n == 3 ? 10 : 0) + last);
+        *cursor = end;
+        return neg ? -value : value;
+      }
+    }
+  }
+#endif
   if (*t != '+' && *t != '-')
     ++t;
   bool minus = t != end && *t == '-';
@@ -191,4 +224,37 @@ FFF_FORCE FFF_CX int64_t fff_exponent(const FFF_CHAR **cursor,
   }
   *cursor = t;
   return minus ? -v : v;
+}
+
+// The caller has consumed at least one digit. A Fortran exponent may
+// begin with a bare sign, so the byte before its digits may be the marker.
+FFF_TEMPLATE
+FFF_FORCE FFF_CX int64_t fff_decimal_exponent(const FFF_CHAR **cursor,
+                                              const FFF_CHAR *end,
+                                              bool explicit_marker) {
+#ifdef FFF_APPLE_NEON
+  FFF_IF(FFF_NARROW) {
+    const FFF_CHAR *t = *cursor;
+    if (explicit_marker && !FFF_CONSTANT() && (size_t)(end - t) - 3 < 3) {
+      // Load from the end without waiting for the prefix length. For
+      // "1e+7" the word overlaps the mantissa. Keep only the 1–3 digits.
+      unsigned n = (unsigned)(end - t) - 2;
+      uint32_t w;
+      memcpy(&w, end - 4, 4);
+      unsigned shift = 32 - n * 8;
+      unsigned sign = (w >> (shift - 8)) & 255;
+      uint32_t mask = 0xffffffffu << shift;
+      uint32_t x = (w & mask) | (0x30303030u & ~mask);
+      if (((sign == '+') | (sign == '-')) & fff_four_digits(x)) {
+        int value = (int)(((x >> 8) & 15) * 100 + ((x >> 16) & 15) * 10 +
+                          ((x >> 24) & 15));
+        *cursor = end;
+        return sign == '-' ? -value : value;
+      }
+    }
+  }
+#else
+  (void)explicit_marker;
+#endif
+  return fff_exponent(cursor, end);
 }

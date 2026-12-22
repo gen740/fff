@@ -18,22 +18,77 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
            : (neg || (*first == '+' && fff_has(f, FFF_ALLOW_LEADING_PLUS))));
   bool json = fff_has(f, 32), fort = fff_has(f, 64);
   fff_prefix h = fff_empty_prefix();
-  if (f == FFF_GENERAL && dot == '.') {
-    h = fff_initial(first, end, false, single);
-  }
+  bool exponent = false;
+  bool general = f == FFF_GENERAL && dot == '.';
+  if (general)
+    h = fff_initial(first, end, single, &exponent);
 
-  if (!single) {
-    if ((unsigned)(h.n - 1) < 15 &&
-        (first + h.n == end || (first[h.n] | 32) != 'e') &&
-        (nearest || fff_nearest())) {
-      int frac = h.n - h.point - (h.n != h.point);
-      double x = (double)((int64_t)(h.m)) / fff_decimal_powers[frac];
-      if (random_sign)
-        FFF_RETURN(first + h.n, 0, fff_bits64(x) | ((uint64_t)neg << 63));
-      double v = neg ? -x : x;
-      FFF_RETURN(first + h.n, 0, fff_bits64(v));
+#if defined(FFF_APPLE_NEON) || defined(FFF_INTEL_CLANG_AVX2)
+  bool direct = ((unsigned)(h.n - 1) < (single ? 13u : 15u)) & !exponent;
+#else
+  bool direct = !single && (unsigned)(h.n - 1) < 15 &&
+                (first + h.n == end || (first[h.n] | 32) != 'e');
+#endif
+  if (direct && (nearest || fff_nearest())) {
+    int frac = h.n - h.point - (h.n != h.point);
+    double x = (double)(int64_t)h.m / fff_decimal_powers[frac];
+#if defined(FFF_APPLE_NEON) || defined(FFF_INTEL_CLANG_AVX2)
+    // A leading digit and the point leave at most 11 fractional digits.
+    // In units of half a float ulp, the reduced denominator is at most
+    // max(5^11, m/2^24) < 2^26. A non-tie therefore cannot round onto a
+    // midpoint in binary64 (error <= 2^-29). Exact ties stay exact.
+    if (single)
+      FFF_RETURN(first + h.n, 0, fff_bits32((float)x) | ((uint32_t)neg << 31));
+#endif
+#ifdef FFF_INTEL_CLANG_AVX2
+    FFF_RETURN(first + h.n, 0, fff_bits64(x) | ((uint64_t)neg << 63));
+#else
+    if (random_sign)
+      FFF_RETURN(first + h.n, 0, fff_bits64(x) | ((uint64_t)neg << 63));
+    FFF_RETURN(first + h.n, 0, fff_bits64(neg ? -x : x));
+#endif
+  }
+#if defined(FFF_APPLE_NEON) || defined(FFF_INTEL_CLANG_AVX2)
+  FFF_IF(FFF_NARROW) {
+#ifdef FFF_APPLE_NEON
+    // A stop inside the window completes the significand. The
+    // exponent marker, if present, is already known from that load.
+    if ((unsigned)(h.n - 1) < 15) {
+      const FFF_CHAR *stop = first + h.n;
+      const FFF_CHAR *next = stop;
+      int64_t q = h.point - h.n + (h.point < h.n);
+      if (exponent)
+        q += fff_decimal_exponent(&next, end, true);
+      return fff_binary(start, stop, next, dot, h.m, q, false, neg, single);
+    }
+#endif
+    // A full prefix with one point holds at most 15 digits. Test the
+    // remaining bytes from the end, independently of the stop position.
+    size_t length = (size_t)(end - first);
+#ifdef FFF_APPLE_NEON
+    bool complete = length - 16 <= 4 && h.n == 16 && h.point < 16;
+#else
+    bool complete = (h.n == 16) & (h.point < 16) & (length <= 20);
+#endif
+    if (complete) {
+      unsigned n = (unsigned)length - 16;
+      uint32_t w;
+      memcpy(&w, end - 4, 4);
+      // The load overlaps validated input. Pad on the left with ASCII zeros.
+      uint32_t mask = (uint32_t)(0xffffffffULL << (32 - 8 * n));
+      uint32_t x = (w & mask) | (0x30303030u & ~mask);
+      if (fff_four_digits(x)) {
+        unsigned part = fff_reduce_four(x & 0x0f0f0f0fu);
+        uint64_t m = h.m * fff_ten[n] + part;
+        // At most 19 digits, with -18 <= q <= 0. Only zero can
+        // fall outside the normal range of either format.
+        int q = h.point - 15 - (int)n;
+        return fff_binary_core(start, end, end, dot, m, q, false, neg, single,
+                               true);
+      }
     }
   }
+#endif
   const FFF_CHAR *p = h.n ? first + h.n : start;
   uint64_t m = h.m;
   const FFF_CHAR *point = h.point < h.n ? first + h.point : NULL;
@@ -41,43 +96,10 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
   bool more = !h.n || h.n == 16;
   FFF_IF(FFF_NARROW && FFF_LITTLE) {
     if (h.n == 16 && point && end - p >= 4) {
-#ifdef FFF_APPLE_NEON
-      uint64_t tail_word;
-      if (end - p >= 8)
-        memcpy(&tail_word, p, 8);
-      else {
-        memcpy(&tail_word, end - 8, 8);
-        tail_word >>= (8 - (end - p)) * 8;
-      }
-      fff_fragment frag = fff_unpack((uint32_t)(tail_word));
-      uint32_t part = frag.part, count = frag.count;
-#else
       fff_fragment frag = fff_four(p);
-      uint32_t part = frag.part, count = frag.count;
-#endif
-      m = m * fff_ten[count] + part;
-      p += count;
-      more = count == 4;
-#ifdef FFF_APPLE_NEON
-      uint64_t suffix = tail_word >> (count * 8);
-      // Resolve 2-3 digit signed scientific exponents from the already
-      // loaded tail. Verify the next character for partial conversions.
-      if (count <= 3 && (suffix & 0xff) == 101 &&
-          ((suffix >> 8 & 255) == 43 || (suffix >> 8 & 255) == 45)) {
-        uint32_t x = (uint32_t)(suffix >> 16) - 0x303030u;
-        if ((x & 255) < 10 && ((x >> 8) & 255) < 10) {
-          int v = (x & 255) * 10 + ((x >> 8) & 255);
-          bool third = ((x >> 16) & 255) < 10;
-          if (third)
-            v = 10 * v + ((x >> 16) & 255);
-          const FFF_CHAR *next = p + 4 + third;
-          if (next == end || !fff_digit(*next)) {
-            int q = ((suffix >> 8 & 255) == 45 ? -v : v) - (int)(p - point - 1);
-            return fff_binary(start, p, next, dot, m, q, false, neg, single);
-          }
-        }
-      }
-#endif
+      m = m * fff_ten[frag.count] + frag.part;
+      p += frag.count;
+      more = frag.count == 4;
     }
   }
   if (more) {
@@ -114,10 +136,17 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
   if (p != end &&
       ((fff_has(f, FFF_SCIENTIFIC) && (*p == 'e' || *p == 'E')) ||
        (fort && (*p == 'd' || *p == 'D' || *p == '+' || *p == '-'))))
-    q += fff_exponent(&p, end);
+    q += fff_decimal_exponent(&p, end, !fort);
   if (fff_has(f, FFF_SCIENTIFIC) && !fff_has(f, FFF_FIXED) && p == digits_end)
     FFF_RETURN(first, EINVAL, 0);
-  if (!FFF_CONSTANT() && !discarded &&
+  // For general decimals, send the rest straight to the integer converter.
+  // Avoid another rounding-mode check and branch on the remaining inputs.
+#if defined(FFF_APPLE_NEON) || defined(FFF_INTEL_CLANG_AVX2)
+  bool try_division = !general || !FFF_NARROW;
+#else
+  bool try_division = true;
+#endif
+  if (try_division && !FFF_CONSTANT() && !discarded &&
       (((uint64_t)(-q) <= (uint64_t)(single ? 10 : 22)) &
        (m <= ((uint64_t)(1) << (single ? 24 : 53)))) &&
       (nearest || fff_nearest())) {

@@ -8,7 +8,8 @@ Times below are medians in ns per conversion from the linked studies. Each compa
 
 | Target | Decision | Measurements |
 |---|---|---|
-| Apple Silicon, Apple Clang with dot product | Use the scheduled first-point mask for double and intrinsics for float. Skip long runs with NEON and reuse the last validated bytes. | [M3 Max](../../ASSEMBLY.md) double mixed fell from 13.51 to 12.88 and long from 58.59 to 48.83. The complete ASM candidate took 13.37 on mixed. Float mask ASM tied intrinsics at 1.000× in streams. |
+| Apple Silicon, Apple Clang with dot product | Schedule digit, point and exponent comparisons together in assembly for both precisions. Skip long runs with NEON and reuse the last validated bytes. | [M3 Max](../../results/mixed/README.md) mixed float fell from 16.88 to 11.85 and double from 15.62 to 11.92 across all parser changes. The [earlier point-only mask](../../ASSEMBLY.md) tied intrinsics on float. |
+| Intel AVX2, Clang with Core i7 or Skylake tuning | Reuse the bounded signed-integer loads in the decimal scanner and test the first point and exponent in SIMD. | [i9-9880H](../../results/mixed/README.md) mixed float fell from 24.20 to 14.89 and double from 23.71 to 17.21. |
 | Apple Silicon integers | Use the NEON sign mask for signed 64-bit input and SWAR for the other widths. | [Signed random64](../../results/integers/README.md) took 4.88 with the selected scanner and 5.18 with SWAR. SWAR won on wide input at 6.21 versus 8.11. |
 | Intel AVX2, Core i7 or Skylake tuning | Clang splits signed 64-bit spans between XMM and YMM. GCC keeps the 16-byte signed scanner. Both use the wide unsigned path and intrinsic digit reduction. | [i9-9880H](../../results/intel-mid/README.md) seven digits fell from 6.933 to 5.322. Mixed rose from 5.869 to 5.912 in the same placement study. The [GCC comparison](../../results/intel-integers/README.md) shows why the reduction stays intrinsic. |
 | Wasm SIMD128 | Start float with SWAR and double with SIMD. Use SWAR for the integer prefix. | On [Wasmtime](../../results/wasm-order/README.md) four mixed float conditions improved from 24.04–24.13 to 22.42–22.58 after separating visits to each batch. |
@@ -17,6 +18,8 @@ Times below are medians in ns per conversion from the linked studies. Each compa
 The AVX-512 scanner is retained for compile and disassembly experiments. There is no AVX-512 hardware result behind a default. Other targets use the general vector, SWAR or scalar implementation according to their feature and byte-order macros.
 
 The [function placement study](../../results/layout/README.md) covers inline and cold attributes, aligned kernels and the long-digit loops. Run `sh bench/experiments/layout/run.sh` for paired parser measurements in both link orders.
+
+The [decimal tail study](../../results/decimal/README.md) covers the single shuffle table for both signs, 16–19 digit inputs, signed exponents and constant shifts for Intel rounding. Set `CXXFLAGS=-DBENCH_STREAM` to run each reader on all mixed inputs before switching. The summary preserves the original ratios and pairs reversed passes in `balanced_pct`.
 
 ## Reproduce a comparison
 

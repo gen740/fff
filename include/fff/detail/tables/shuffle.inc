@@ -323,7 +323,7 @@ FFF_DATA unsigned char fff_indices[][17][17][16] = {
 {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},
 },
 },
-#if !defined(__aarch64__) || defined(FFF_APPLE_NEON)
+#if !defined(__aarch64__) && !defined(FFF_INTEL_CLANG_AVX2)
 {
 {
 {128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128},

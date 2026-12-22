@@ -1,12 +1,16 @@
 #include "bench/fuzz_corpus.h"
 #include "caller.h"
 #include <algorithm>
+#include <bit>
+#include <charconv>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <numeric>
 #include <random>
 #include <string>
+#include <type_traits>
 #include <vector>
 using namespace std;
 
@@ -33,10 +37,40 @@ void compare(const char *type, const char *profile, Reader *baseline,
     copy(s.begin(), s.end(), data.begin() + p);
   };
   mt19937_64 gen(seed);
-  if (*profile == 'm' || *profile == 's') {
+  if (*profile == 'r') {
+    // Generate shortest round-trippable inputs outside the timed loop.
+    using U = conditional_t<sizeof(T) == 4, uint32_t, uint64_t>;
+    while (spans.size() < count * corpus) {
+      T value = bit_cast<T>(U(gen()));
+      if (!isfinite(value))
+        continue;
+      char buf[64];
+      auto r = to_chars(buf, buf + sizeof buf, value);
+      if (r.ec != errc{})
+        abort();
+      add(string(buf, r.ptr));
+    }
+  } else if (*profile == 'w') {
+    // Vary both the point and the sign across the 16-byte window.
+    for (size_t i = 0; i < count * corpus; ++i) {
+      unsigned digits = 16 + gen() % 4;
+      string s(digits, '0');
+      s[0] += 1 + gen() % 9;
+      for (unsigned j = 1; j < digits; ++j)
+        s[j] += gen() % 10;
+      s.insert(1 + gen() % (digits - 1), 1, '.');
+      if (gen() & 1)
+        s.insert(0, 1, '-');
+      add(s);
+    }
+  } else if (!len) {
     perf::Maker maker;
     if constexpr (is_integral_v<T>)
       maker = perf::number<T, 10>;
+    else if (*profile == 'e')
+      maker = perf::number<T, perf::Format::scientific>;
+    else if (*profile == 'd')
+      maker = perf::number<T, perf::Format::fixed>;
     else
       maker = perf::number<T, perf::Format::general>;
     perf::inputs(
@@ -65,6 +99,12 @@ void compare(const char *type, const char *profile, Reader *baseline,
       add(s);
     }
   }
+#ifdef BENCH_STREAM
+  // Give each reader the entire mixed corpus before switching readers.
+  // This avoids immediately reusing each 1,000-number batch.
+  count *= corpus;
+  batches = corpus = 1;
+#endif
   vector<uint64_t> expected(corpus);
   vector<unsigned> bytes(corpus);
   for (int b = 0; b < corpus; b++) {
@@ -115,7 +155,16 @@ int main(int argc, char **argv) {
   if (batches <= 0 || passes <= 0 || passes % 2)
     return 2;
   puts("seed,type,profile,round,batch,count,bytes,first,before,after");
-  for (auto p : {"mixed", "short", "17", "96", "512", "4096"}) {
+#if defined(BENCH_OFFSETS) || defined(BENCH_STREAM)
+  compare<float>("float", "mixed", before::fp32, after::fp32, seed, batches,
+                 passes);
+  compare<double>("double", "mixed", before::fp64, after::fp64, seed, batches,
+                  passes);
+  compare<int64_t>("int64", "mixed", before::i64, after::i64, seed, batches,
+                   passes);
+#else
+  for (auto p : {"mixed", "short", "decimal", "exponent", "17", "wide",
+                 "roundtrip", "96", "512", "4096"}) {
     compare<float>("float", p, before::fp32, after::fp32, seed, batches,
                    passes);
     compare<double>("double", p, before::fp64, after::fp64, seed, batches,
@@ -126,4 +175,5 @@ int main(int argc, char **argv) {
                      passes);
   compare<uint64_t>("uint64", "mixed", before::u64, after::u64, seed, batches,
                     passes);
+#endif
 }

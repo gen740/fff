@@ -107,7 +107,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
 #else
     if (start == end || !fff_digit(*start))
       FFF_RETURN(first, EINVAL, 0);
-    fff_prefix a = fff_initial(start, end, true, false);
+    fff_prefix a = fff_initial(start, end, false, NULL);
     p += a.n;
     m = a.m;
     if (a.n && a.n < 16) {

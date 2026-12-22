@@ -105,6 +105,13 @@ int main() {
         auto check_hint = [&](auto initial) {
           auto ordinary = initial, hinted = initial;
           auto x = fff::from_chars(p, p + n, ordinary);
+          if constexpr (sizeof(initial) == 4) {
+            float value = initial;
+            auto ref32 = reference(p, p + n, value);
+            if (x.ptr != ref32.ptr || x.ec != ref32.ec ||
+                std::memcmp(&value, &ordinary, sizeof value))
+              std::abort();
+          }
           using H = fff::performance_hints;
           constexpr auto flags = H::short_numbers | H::unpredictable_sign;
           auto y = mode == FE_TONEAREST
@@ -148,6 +155,48 @@ int main() {
         count++;
       }
     };
+    // Sweep the two sides of the SIMD window, including an exponent
+    // after an earlier stop and a short final group with a non-digit.
+    for (size_t n = 1; n <= 19; ++n) {
+      std::string digits(n, '3');
+      for (size_t dot = 0; dot <= n; ++dot) {
+        auto s = digits;
+        if (dot < n)
+          s[dot] = '.';
+        for (auto tail : {"e", "E+", "e-", "E1", "e-02", "E+003", "e0004",
+                          "e12x", "E1.2", "e01E", "!E3", "..e9"}) {
+          check(s + tail);
+          check("-" + s + tail);
+        }
+      }
+    }
+    // A four-byte load for "1e+7" starts at the first input byte.
+    // Corrupt the sign or any digit, including an embedded NUL.
+    for (std::string s :
+         {"1e+7", "1E-17", "-0.5e+123", "1234567890123456e-9"}) {
+      for (size_t i = s.find_first_of("eE") + 1; i < s.size(); ++i) {
+        char saved = s[i];
+        for (int byte = 0; byte < 256; ++byte) {
+          s[i] = char(byte);
+          check(s);
+        }
+        s[i] = saved;
+      }
+    }
+    // Exercise every byte value in the tail after the first 16 bytes.
+    // The word can overlap a point at the end of the SIMD prefix.
+    for (size_t n = 16; n <= 20; ++n) {
+      for (size_t i = 16; i < n; ++i) {
+        for (auto prefix : {"1.", "-0.", "123456789012345."}) {
+          std::string s(prefix);
+          s.resize(n, '7');
+          for (int byte = 0; byte < 256; ++byte) {
+            s[i] = char(byte);
+            check(s);
+          }
+        }
+      }
+    }
     for (size_t n = 1; n <= 8; ++n) {
       for (size_t i = 0; i < n; ++i) {
         std::string s(n, '7');
