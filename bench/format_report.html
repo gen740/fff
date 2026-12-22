@@ -31,6 +31,7 @@
       </header>
 @CONTENT@
       <div class="method-body">
+        <p>The <a href="https://github.com/gen740/fff/tree/main/results/format">measurement archive</a> lists the tested revision, raw timings and the repeat with seed 42.</p>
         <p>Each profile starts with one million strings. We keep every successful parse in its original batch, including prefixes. For example, <code>-13@5674</code> yields <code>-13</code>. A float read from <code>-153732.393</code> writes back as <code>-153732.39</code>. The stored value determines the output.</p>
         <p>Mixed and decimal inputs vary the number of digits. Short uses the parser’s <code>short_numbers</code> corpus. The writers receive only the values.</p>
         <p>Each batch covers 1,000 original strings. We divide elapsed time by the number successfully parsed in that batch. Each writer gets a 48-byte buffer per value. We shuffle the batches and randomize which writer runs first on each of nine passes after warm-up.</p>

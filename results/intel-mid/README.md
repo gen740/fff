@@ -1,6 +1,6 @@
 # Decimal int64 over 4–15 digits
 
-Clang 21.1.8 on an Intel Core i9-9880H used C++20, -O3 and -march=native on CPU 2. The [public benchmark](../hints/x86_64/integers/summary.csv) for ordinary int64 took **5.822 ns** per input in the middle run by median time. Its p95 was 6.183 ns. The advanced API exceeded 6 ns. The [previous implementation](../intel-int64/README.md) was slightly faster on mixed input.
+Clang 21.1.8 on an Intel Core i9-9880H used C++20, -O3 and -march=native on CPU 2. The [public benchmark](https://github.com/gen740/fff/blob/12cf7dd93242a5d92b3fd71ef169716ed4411d3a/results/hints/x86_64/integers/summary.csv) for ordinary int64 took **5.822 ns** per input in the middle run by median time. Its p95 was 6.183 ns. The advanced API exceeded 6 ns. The [previous implementation](../intel-int64/README.md) was slightly faster on mixed input.
 
 ## Ordinary and advanced APIs
 

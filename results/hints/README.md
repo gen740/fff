@@ -1,6 +1,6 @@
 # Integer and floating-point parsing against fast_float 9.0.1
 
-Each of four targets runs both C++ range APIs on one million inputs per condition. The floating-point matrix covers float and double in general format with a period as the decimal point and eight combinations of hints. The integer matrix covers signed and unsigned 32-bit and 64-bit decimal integers. The advanced API receives explicit default options. This gives 32 floating-point and 8 integer conditions per target.
+We measured [fff at c109cdc](https://github.com/gen740/fff/commit/c109cdcfc4a698e0863a50b2419ab27f5ff830d1) with the [updated decimal scanner](../decimal/README.md). Each of four targets runs both C++ range APIs on one million inputs per condition. The floating-point matrix covers float and double in general format with a period as the decimal point and eight combinations of hints. The integer matrix covers signed and unsigned 32-bit and 64-bit decimal integers. The advanced API receives explicit default options. This gives 32 floating-point and 8 integer conditions per target.
 
 Open the [benchmark page](../../docs/benchmarks/index.html) locally to browse all 160 conditions. Choose the type, target, API, aggregation and hints above the plots. Links in the table of contents keep the current selection. Each cell links to the two time distributions, the paired speedup and, for hinted calls, each parser’s comparison with its own no-hint run. The pages use HTML, CSS and inline SVG. They work offline without JavaScript or a web server.
 
@@ -18,10 +18,10 @@ No floating-point hints apply. For signed types the sign is random. The generato
 
 | Type | ARM64 ordinary | ARM64 advanced | x86_64 ordinary | x86_64 advanced | Wasm SIMD ordinary | Wasm SIMD advanced | Wasm SWAR ordinary | Wasm SWAR advanced |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| int32 | 1.617× | 1.625× | 2.334× | 2.343× | 1.492× | 1.492× | 1.495× | 1.494× |
-| uint32 | 1.381× | 1.391× | 2.115× | 2.089× | 1.372× | 1.370× | 1.369× | 1.368× |
-| int64 | 2.196× | 2.200× | 3.020× | 2.838× | 1.438× | 1.442× | 1.444× | 1.444× |
-| uint64 | 1.451× | 1.454× | 2.668× | 2.609× | 1.393× | 1.391× | 1.395× | 1.393× |
+| int32 | 1.624× | 1.630× | 2.270× | 2.373× | 1.492× | 1.492× | 1.492× | 1.492× |
+| uint32 | 1.371× | 1.402× | 2.164× | 2.040× | 1.367× | 1.369× | 1.366× | 1.368× |
+| int64 | 2.188× | 2.181× | 3.025× | 2.844× | 1.442× | 1.442× | 1.445× | 1.446× |
+| uint64 | 1.452× | 1.437× | 2.666× | 2.614× | 1.393× | 1.391× | 1.392× | 1.393× |
 
 See the [medium-length tests](../intel-mid/README.md) for the current default, the [64-bit integer study](../intel-int64/README.md) for the prior Clang path and the [Intel comparison](../intel-integers/README.md) for the earlier timings and the per-length comparison of general, SWAR, AVX2 and assembly kernels.
 
@@ -33,27 +33,27 @@ S means unpredictable_sign, R means assume_round_to_nearest, and N means short_n
 
 | Hints | Corpus | ARM64 float | ARM64 double | x86_64 float | x86_64 double | Wasm SIMD float | Wasm SIMD double | Wasm SWAR float | Wasm SWAR double |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| None | mixed | 1.288× | 1.589× | 1.404× | 1.421× | 1.161× | 1.265× | 1.204× | 1.276× |
-| S | mixed | 1.224× | 1.466× | 1.329× | 1.430× | 1.115× | 1.233× | 1.167× | 1.226× |
-| R | mixed | 1.282× | 1.599× | 1.374× | 1.564× | 1.126× | 1.236× | 1.175× | 1.242× |
-| S + R | mixed | 1.211× | 1.461× | 1.334× | 1.488× | 1.111× | 1.235× | 1.162× | 1.223× |
-| N | short | 1.730× | 1.694× | 1.540× | 1.459× | 2.025× | 2.007× | 2.076× | 2.049× |
-| S + N | short | 1.723× | 1.689× | 1.275× | 1.316× | 2.058× | 2.063× | 2.108× | 2.108× |
-| R + N | short | 1.743× | 1.746× | 1.509× | 1.600× | 2.007× | 1.993× | 2.050× | 2.056× |
-| S + R + N | short | 1.745× | 1.708× | 1.333× | 1.212× | 2.046× | 2.028× | 2.081× | 2.062× |
+| None | mixed | 1.901× | 2.213× | 2.373× | 2.241× | 1.163× | 1.265× | 1.202× | 1.274× |
+| S | mixed | 1.801× | 2.068× | 2.110× | 2.001× | 1.117× | 1.238× | 1.166× | 1.227× |
+| R | mixed | 1.900× | 2.208× | 2.440× | 2.358× | 1.130× | 1.239× | 1.174× | 1.243× |
+| S + R | mixed | 1.802× | 2.045× | 2.268× | 2.025× | 1.113× | 1.239× | 1.161× | 1.223× |
+| N | short | 1.754× | 1.694× | 1.656× | 1.495× | 2.029× | 1.993× | 2.075× | 2.049× |
+| S + N | short | 1.706× | 1.678× | 1.353× | 1.307× | 2.078× | 2.062× | 2.102× | 2.099× |
+| R + N | short | 1.761× | 1.724× | 1.589× | 1.734× | 2.020× | 2.000× | 2.051× | 2.057× |
+| S + R + N | short | 1.759× | 1.701× | 1.408× | 1.274× | 2.061× | 2.028× | 2.075× | 2.055× |
 
 #### from_chars_advanced
 
 | Hints | Corpus | ARM64 float | ARM64 double | x86_64 float | x86_64 double | Wasm SIMD float | Wasm SIMD double | Wasm SWAR float | Wasm SWAR double |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| None | mixed | 1.332× | 1.625× | 1.374× | 1.395× | 1.076× | 1.214× | 1.113× | 1.231× |
-| S | mixed | 1.245× | 1.499× | 1.342× | 1.402× | 1.058× | 1.201× | 1.124× | 1.182× |
-| R | mixed | 1.340× | 1.633× | 1.363× | 1.624× | 1.057× | 1.179× | 1.098× | 1.182× |
-| S + R | mixed | 1.267× | 1.523× | 1.300× | 1.444× | 1.052× | 1.189× | 1.109× | 1.177× |
-| N | short | 1.769× | 1.770× | 1.663× | 1.597× | 2.007× | 2.000× | 2.040× | 2.027× |
-| S + N | short | 1.804× | 1.769× | 1.557× | 1.254× | 2.054× | 2.022× | 2.082× | 2.071× |
-| R + N | short | 1.824× | 1.835× | 1.452× | 1.661× | 1.974× | 1.980× | 2.021× | 2.044× |
-| S + R + N | short | 1.825× | 1.808× | 1.236× | 1.235× | 2.006× | 2.000× | 2.042× | 2.049× |
+| None | mixed | 1.965× | 2.246× | 2.296× | 2.190× | 1.076× | 1.210× | 1.109× | 1.221× |
+| S | mixed | 1.836× | 2.087× | 2.203× | 1.893× | 1.059× | 1.191× | 1.118× | 1.180× |
+| R | mixed | 1.976× | 2.272× | 2.427× | 2.179× | 1.058× | 1.179× | 1.094× | 1.176× |
+| S + R | mixed | 1.874× | 2.103× | 2.139× | 1.989× | 1.053× | 1.187× | 1.108× | 1.175× |
+| N | short | 1.759× | 1.759× | 1.572× | 1.626× | 2.007× | 1.993× | 2.040× | 2.028× |
+| S + N | short | 1.789× | 1.768× | 1.337× | 1.290× | 2.054× | 2.030× | 2.068× | 2.064× |
+| R + N | short | 1.830× | 1.804× | 1.730× | 1.772× | 1.986× | 1.993× | 2.020× | 2.043× |
+| S + R + N | short | 1.853× | 1.775× | 1.285× | 1.292× | 2.014× | 2.007× | 2.035× | 2.043× |
 
 ## Isolating the effect of the hint
 

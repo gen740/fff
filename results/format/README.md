@@ -2,20 +2,20 @@
 
 ## Values from the parsing benchmark
 
-The [primary benchmark](../../bench/format_fuzz.cpp) replays the same one million generated strings per input profile as the parsing measurements, with seed 740. The writer gets the exact typed result of each successful `fff::from_chars` call, in order, including repeated values, signed zero and successful prefixes. Both writers receive the same values. Only the output loops are timed.
+We measured [fff at c109cdc](https://github.com/gen740/fff/commit/c109cdcfc4a698e0863a50b2419ab27f5ff830d1). The [primary benchmark](../../bench/format_fuzz.cpp) replays the same one million generated strings per input profile as the parsing measurements, with seed 740. The writer gets the exact typed result of each successful `fff::from_chars` call, in order, including repeated values, signed zero and successful prefixes. Both writers receive the same values. Only the output loops are timed.
 
 Each row shows the median of 9,000 paired ratios of reference time to fff time. **Above 1× favors fff.** Open the [offline histograms](../../docs/benchmarks/format.html) for absolute times, p95s and batch medians. The [summary CSV](../../docs/benchmarks/format.csv) includes separate single-translation-unit controls for both native hosts.
 
 | Input | Values written | Includes prefixes | Reference | M3 Max | i9-9880H | Wasmtime SIMD | Wasmtime SWAR |
 |---|---:|---:|---|---:|---:|---:|---:|
-| float | 950,048 | 104,145 | Żmij 1.2 | 1.055× | 1.066× | 1.443× | 1.210× |
-| double | 949,873 | 133,501 | Żmij 1.2 | 1.064× | 1.303× | 1.695× | 1.526× |
-| int32 | 950,326 | 134,702 | std::to_chars | 3.362× | 2.513× | 2.446× | 2.457× |
-| uint32 | 949,860 | 152,463 | std::to_chars | 2.864× | 2.124× | 2.096× | 2.096× |
-| int64 | 950,215 | 157,226 | std::to_chars | 2.757× | 2.146× | 2.064× | 2.012× |
-| uint64 | 949,943 | 170,721 | std::to_chars | 2.520× | 1.836× | 1.873× | 1.864× |
-| float short | 1,000,000 | 25,115 | Żmij 1.2 | 1.470× | 1.273× | 1.534× | 1.168× |
-| double short | 1,000,000 | 25,115 | Żmij 1.2 | 1.182× | 1.590× | 1.773× | 1.450× |
+| float | 950,048 | 104,145 | Żmij 1.2 | 1.055× | 1.096× | 1.739× | 1.503× |
+| double | 949,873 | 133,501 | Żmij 1.2 | 1.112× | 1.300× | 1.784× | 1.559× |
+| int32 | 950,326 | 134,702 | std::to_chars | 3.333× | 2.342× | 2.480× | 2.417× |
+| uint32 | 949,860 | 152,463 | std::to_chars | 2.873× | 2.238× | 2.011× | 2.054× |
+| int64 | 950,215 | 157,226 | std::to_chars | 2.743× | 1.983× | 2.065× | 2.006× |
+| uint64 | 949,943 | 170,721 | std::to_chars | 2.513× | 1.909× | 1.873× | 1.863× |
+| float short | 1,000,000 | 25,115 | Żmij 1.2 | 1.484× | 1.320× | 2.169× | 1.724× |
+| double short | 1,000,000 | 25,115 | Żmij 1.2 | 1.241× | 1.629× | 1.839× | 1.502× |
 
 The median favors fff in all 32 comparisons with both seed 740 and [seed 42](fuzz/seed42.csv). These counts cover four targets and eight input profiles. The two single-translation-unit builds are separate controls.
 
@@ -25,22 +25,22 @@ Times are median nanoseconds per value for ordinary `to_chars` with seed 740. Th
 
 | Target | Type | Żmij | fff | Ratio, seed 740 | Ratio, seed 42 | Wins, seed 740 |
 |---|---|---:|---:|---:|---:|---:|
-| M3 Max | float | 6.040 | 5.721 | 1.055× | 1.051× | 8,407 |
-| M3 Max | double | 7.895 | 7.372 | 1.064× | 1.069× | 7,212 |
-| i9-9880H | float | 12.437 | 11.667 | 1.066× | 1.075× | 8,856 |
-| i9-9880H | double | 20.430 | 15.686 | 1.303× | 1.285× | 8,988 |
-| Wasmtime SIMD | float | 14.357 | 9.925 | 1.443× | 1.492× | 8,949 |
-| Wasmtime SIMD | double | 23.835 | 14.110 | 1.695× | 1.667× | 8,969 |
-| Wasmtime SWAR | float | 14.771 | 12.074 | 1.210× | 1.248× | 8,655 |
-| Wasmtime SWAR | double | 24.054 | 15.838 | 1.526× | 1.501× | 8,930 |
+| M3 Max | float | 5.927 | 5.615 | 1.055× | 1.056× | 8,591 |
+| M3 Max | double | 7.512 | 6.760 | 1.112× | 1.110× | 8,921 |
+| i9-9880H | float | 12.474 | 11.384 | 1.096× | 1.090× | 8,909 |
+| i9-9880H | double | 20.384 | 15.686 | 1.300× | 1.292× | 8,983 |
+| Wasmtime SIMD | float | 14.479 | 8.334 | 1.739× | 1.714× | 8,902 |
+| Wasmtime SIMD | double | 24.107 | 13.556 | 1.784× | 1.791× | 8,989 |
+| Wasmtime SWAR | float | 14.370 | 9.557 | 1.503× | 1.501× | 8,953 |
+| Wasmtime SWAR | double | 23.986 | 15.432 | 1.559× | 1.564× | 8,961 |
 
-In the single-translation-unit controls, the mixed float and double ratios were 1.052× and 1.083× on the M3 Max, and 1.107× and 1.286× on the i9. These results apply to the parsed values and independent 48-byte output slots used here.
+In the single-translation-unit controls, the mixed float and double ratios were 1.055× and 1.108× on the M3 Max, and 1.077× and 1.320× on the i9. These results apply to the parsed values and independent 48-byte output slots used here.
 
-The wider decimal blocks favor mixed inputs. Against the archived seed 740 report at `46b9784`, short Wasmtime SWAR times rose from 9.583 to 10.625 ns for float and 10.500 to 11.875 ns for double. The short Intel double ratio fell from 1.760× to 1.590× even though fff time fell from 13.211 to 12.807 ns. Żmij time fell more, from 23.300 to 20.354 ns. These historical comparisons span separate runs.
+The [previous measurements](https://github.com/gen740/fff/tree/0dc794d1234c2534da62c05ebd05618e7d9aa110/results/format) use the same seed and inputs. The writer layout and the parser used to prepare the values have changed since then. Compare each writer against the reference within the same run.
 
 ### Register use on Apple Silicon
 
-On the M3 Max, the [intrinsics-only control](registers/arm64-intrinsics.csv) took 11.211 ns for mixed float and 14.504 ns for mixed double with seed 740. The default build took 5.721 and 7.372 ns. With seed 42 the corresponding times were 11.217 and 14.348 ns for the control and 6.171 and 8.306 ns for the default.
+On the M3 Max, the [intrinsics-only control](registers/arm64-intrinsics.csv) took 10.788 ns for mixed float and 13.339 ns for mixed double with seed 740. The default build took 5.615 and 6.760 ns. With seed 42 the corresponding times were 11.002 and 13.441 ns for the control and 5.643 and 6.776 ns for the default.
 
 Both builds use NEON byte shuffles. With `FFF_INTRINSICS`, Apple Clang 21 emitted conditional branches at lengths 16, 8, 4 and 2 in the double loop. The default build uses inline assembly constraints to retain the selected store addresses in registers. Clang emitted `csel` at those thresholds. The default also loads reciprocal constants with assembly. This comparison measures the combined effect of those changes.
 
@@ -56,7 +56,7 @@ done
 
 ### Checking linker layout on Apple Silicon
 
-The timing tables above describe the archived runs before this layout change. On the M3 Max with Apple Clang 21, we linked two copies of the same short float writer in separate namespaces. At `0dc794d`, the first copy took 5.417 ns and the second 4.209 ns per value. Reversing the object order gave 4.250 and 5.417 ns for those same copies. The source and input stream stayed the same. The figures are medians over three runs, each with 150 batches of 1,000 short inputs and six timed passes at seed 740.
+The timing tables above include the layout change described here. On the M3 Max with Apple Clang 21, we linked two copies of the same short float writer in separate namespaces. At `0dc794d`, the first copy took 5.417 ns and the second 4.209 ns per value. Reversing the object order gave 4.250 and 5.417 ns for those same copies. The source and input stream stayed the same. The figures are medians over three runs, each with 150 batches of 1,000 short inputs and six timed passes at seed 740.
 
 The current writer aligns the scale and prefix tables to 16 bytes and gives each point mask its own 32-byte aligned row. The two copies then took 4.083 and 4.083 ns in the first order and 4.292 and 4.292 ns in reverse order. An order file also moved individual symbols, which can change neighboring addresses. These checks measure the effect of layout on this executable. They do not establish one cache-level cause or a fixed speedup in other applications. No custom linker flags are required.
 
@@ -97,14 +97,14 @@ Each entry is the median of 9,000 paired times for **ordinary fff divided by ove
 
 | Input | M3 Max | i9-9880H | Wasmtime SIMD | Wasmtime SWAR |
 |---|---:|---:|---:|---:|
-| float mixed | 1.169× | 1.159× | 1.139× | 1.186× |
-| double mixed | 1.248× | 1.310× | 1.178× | 1.196× |
-| int32 | 1.458× | 1.506× | 1.296× | 1.295× |
-| uint32 | 1.452× | 1.548× | 1.287× | 1.300× |
-| int64 | 1.196× | 1.175× | 1.169× | 1.167× |
-| uint64 | 1.153× | 1.163× | 1.163× | 1.165× |
-| float short | 1.333× | 1.344× | 1.240× | 1.298× |
-| double short | 1.407× | 1.389× | 1.254× | 1.262× |
+| float mixed | 1.158× | 1.229× | 1.140× | 1.192× |
+| double mixed | 1.242× | 1.328× | 1.184× | 1.202× |
+| int32 | 1.443× | 1.508× | 1.284× | 1.300× |
+| uint32 | 1.436× | 1.550× | 1.306× | 1.319× |
+| int64 | 1.195× | 1.170× | 1.166× | 1.172× |
+| uint64 | 1.147× | 1.168× | 1.157× | 1.165× |
+| float short | 1.315× | 1.319× | 1.269× | 1.328× |
+| double short | 1.353× | 1.409× | 1.276× | 1.298× |
 
 Overwrite leads both ordinary fff and the reference in all 32 median comparisons on each seed. These timings measure independent output slots. Appending fields to a shared buffer can change the cost of overlapping stores.
 

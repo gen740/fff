@@ -31,6 +31,7 @@
   <p>Both Wasm builds used Emscripten 6.0.9 with <code>-O3</code> and ran in Wasmtime 50.0.0 on the M3 Max. Emscripten reported Binaryen 133 instead of its expected 132. Both builds passed the result checks. In the SIMD-enabled build, float uses SWAR for the initial digit scan and double uses SIMD. The SWAR build disables SIMD throughout.</p>
 </div>
 <div class="reproduce-body">
+  <p>The <a href="https://github.com/gen740/fff/tree/main/results/hints">measurement archive</a> lists the tested revision, input counts and raw timings for each target.</p>
   <p>Run the first command at the project root to rebuild these pages from the archives. To repeat the measurements, run each native command on its host and collect the four target directories under <code>build/new-hints</code> before the last command.</p>
   <figure class="listing">
     <figcaption>Shell</figcaption>

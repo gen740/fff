@@ -29,7 +29,7 @@ def report(timings, counts, output):
     if rows.keys() not in (floats, integers) or len(inputs) != len(rows):
         raise ValueError("expected a complete floating-point or decimal integer matrix")
     with (output / "summary.csv").open("w", newline="") as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator="\n")
         names = ("ff_control", "fff_control", "fast_float", "fff")
         writer.writerow(
             ["type", "api", "profile", "bits", "hints"]
