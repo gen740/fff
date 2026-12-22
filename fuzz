@@ -4,7 +4,9 @@ set -eu
 cd "$(dirname "$0")"
 mkdir -p build
 bin=build/fuzz-cli
-for src in fuzz tools/fuzz.cpp bench/fuzz_corpus.h tests/fuzz_inputs*.h include/fff/*.h include/fff/*.inc; do
+for src in fuzz tools/fuzz.cpp bench/fuzz_corpus.h tests/fuzz_inputs*.h \
+           include/fff/*.h include/fff/detail/*.h include/fff/detail/*/*.h \
+           include/fff/detail/tables/*.inc; do
   if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ] || [ -n "${CXX:-}${CXXFLAGS:-}" ]; then
     tmp=$(mktemp build/fuzz-cli.XXXXXX)
     trap 'rm -f "$tmp"' EXIT

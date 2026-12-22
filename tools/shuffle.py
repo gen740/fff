@@ -76,4 +76,4 @@ for sign in range(2):
         s += "},\n"
     s += "},\n"
 s += "#endif\n};\n"
-Path("include/fff/shuffle.inc").write_text(s)
+Path("include/fff/detail/tables/shuffle.inc").write_text(s)

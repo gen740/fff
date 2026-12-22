@@ -8,16 +8,53 @@ Each row shows the median of 9,000 paired ratios of reference time to fff time. 
 
 | Input | Values written | Includes prefixes | Reference | M3 Max | i9-9880H | Wasmtime SIMD | Wasmtime SWAR |
 |---|---:|---:|---|---:|---:|---:|---:|
-| float | 950,048 | 104,145 | Żmij 1.2 | 0.694× | 0.735× | 1.048× | 1.043× |
-| double | 949,873 | 133,501 | Żmij 1.2 | 0.611× | 0.815× | 1.109× | 1.102× |
-| int32 | 950,326 | 134,702 | std::to_chars | 2.511× | 2.058× | 1.918× | 1.908× |
-| uint32 | 949,860 | 152,463 | std::to_chars | 2.115× | 1.843× | 1.645× | 1.619× |
-| int64 | 950,215 | 157,226 | std::to_chars | 2.738× | 2.155× | 2.058× | 2.037× |
-| uint64 | 949,943 | 170,721 | std::to_chars | 2.516× | 1.886× | 1.877× | 1.885× |
-| float short | 1,000,000 | 25,115 | Żmij 1.2 | 1.044× | 1.167× | 1.332× | 1.322× |
-| double short | 1,000,000 | 25,115 | Żmij 1.2 | 1.065× | 1.760× | 1.665× | 1.712× |
+| float | 950,048 | 104,145 | Żmij 1.2 | 1.055× | 1.066× | 1.443× | 1.210× |
+| double | 949,873 | 133,501 | Żmij 1.2 | 1.064× | 1.303× | 1.695× | 1.526× |
+| int32 | 950,326 | 134,702 | std::to_chars | 3.362× | 2.513× | 2.446× | 2.457× |
+| uint32 | 949,860 | 152,463 | std::to_chars | 2.864× | 2.124× | 2.096× | 2.096× |
+| int64 | 950,215 | 157,226 | std::to_chars | 2.757× | 2.146× | 2.064× | 2.012× |
+| uint64 | 949,943 | 170,721 | std::to_chars | 2.520× | 1.836× | 1.873× | 1.864× |
+| float short | 1,000,000 | 25,115 | Żmij 1.2 | 1.470× | 1.273× | 1.534× | 1.168× |
+| double short | 1,000,000 | 25,115 | Żmij 1.2 | 1.182× | 1.590× | 1.773× | 1.450× |
 
-The median favors fff in 28 of 32 comparisons. Mixed floats and doubles on both native CPUs remain slower than Żmij. A [second seed](fuzz/seed42.csv) gives the same winner in each cell. These counts use the four main builds and exclude single-translation-unit controls.
+The median favors fff in all 32 comparisons with both seed 740 and [seed 42](fuzz/seed42.csv). These counts cover four targets and eight input profiles. The two single-translation-unit builds are separate controls.
+
+### Mixed floating-point results
+
+Times are median nanoseconds per value for ordinary `to_chars` with seed 740. The last column counts strictly faster fff batches across all 9,000 timed pairs. The ratios use matched times within each pair, so they can differ from the quotient of the two medians.
+
+| Target | Type | Żmij | fff | Ratio, seed 740 | Ratio, seed 42 | Wins, seed 740 |
+|---|---|---:|---:|---:|---:|---:|
+| M3 Max | float | 6.040 | 5.721 | 1.055× | 1.051× | 8,407 |
+| M3 Max | double | 7.895 | 7.372 | 1.064× | 1.069× | 7,212 |
+| i9-9880H | float | 12.437 | 11.667 | 1.066× | 1.075× | 8,856 |
+| i9-9880H | double | 20.430 | 15.686 | 1.303× | 1.285× | 8,988 |
+| Wasmtime SIMD | float | 14.357 | 9.925 | 1.443× | 1.492× | 8,949 |
+| Wasmtime SIMD | double | 23.835 | 14.110 | 1.695× | 1.667× | 8,969 |
+| Wasmtime SWAR | float | 14.771 | 12.074 | 1.210× | 1.248× | 8,655 |
+| Wasmtime SWAR | double | 24.054 | 15.838 | 1.526× | 1.501× | 8,930 |
+
+In the single-translation-unit controls, the mixed float and double ratios were 1.052× and 1.083× on the M3 Max, and 1.107× and 1.286× on the i9. These results apply to the parsed values and independent 48-byte output slots used here.
+
+The wider decimal blocks favor mixed inputs. Against the archived seed 740 report at `46b9784`, short Wasmtime SWAR times rose from 9.583 to 10.625 ns for float and 10.500 to 11.875 ns for double. The short Intel double ratio fell from 1.760× to 1.590× even though fff time fell from 13.211 to 12.807 ns. Żmij time fell more, from 23.300 to 20.354 ns. These historical comparisons span separate runs.
+
+### Register use on Apple Silicon
+
+On the M3 Max, the [intrinsics-only control](registers/arm64-intrinsics.csv) took 11.211 ns for mixed float and 14.504 ns for mixed double with seed 740. The default build took 5.721 and 7.372 ns. With seed 42 the corresponding times were 11.217 and 14.348 ns for the control and 6.171 and 8.306 ns for the default.
+
+Both builds use NEON byte shuffles. With `FFF_INTRINSICS`, Apple Clang 21 emitted conditional branches at lengths 16, 8, 4 and 2 in the double loop. The default build uses inline assembly constraints to retain the selected store addresses in registers. Clang emitted `csel` at those thresholds. The default also loads reciprocal constants with assembly. This comparison measures the combined effect of those changes.
+
+To repeat the control on Apple Silicon, run the following for both seeds and compare the ordinary writer medians with the corresponding default runs.
+
+```sh
+for seed in 740 42; do
+  out="build/intrinsics-$seed"
+  ARCH="-mcpu=native -DFFF_INTRINSICS" SEED="$seed" OUT="$out" sh bench/format_fuzz.sh native
+  python3 bench/format_histograms.py "$out/arm64.csv.gz"
+done
+```
+
+### Inputs and timing
 
 The [generator](../../bench/fuzz_corpus.h) chooses a digit count before generating digits. The distribution of formatted lengths can change due to rounding, notation and early stops. Short uses the `short_numbers` input stream. The sign and rounding hints do not change the stream. There are no output hints. This workload samples values reachable from the generated decimal strings. The separate random-bit experiment below covers other IEEE values.
 
@@ -54,16 +91,16 @@ Each entry is the median of 9,000 paired times for **ordinary fff divided by ove
 
 | Input | M3 Max | i9-9880H | Wasmtime SIMD | Wasmtime SWAR |
 |---|---:|---:|---:|---:|
-| float mixed | 1.171× | 1.194× | 1.154× | 1.133× |
-| double mixed | 1.292× | 1.234× | 1.157× | 1.166× |
-| int32 | 1.426× | 1.504× | 1.284× | 1.281× |
-| uint32 | 1.440× | 1.546× | 1.267× | 1.274× |
-| int64 | 1.196× | 1.170× | 1.159× | 1.165× |
-| uint64 | 1.146× | 1.124× | 1.155× | 1.135× |
-| float short | 1.272× | 1.292× | 1.188× | 1.179× |
-| double short | 1.346× | 1.322× | 1.198× | 1.206× |
+| float mixed | 1.169× | 1.159× | 1.139× | 1.186× |
+| double mixed | 1.248× | 1.310× | 1.178× | 1.196× |
+| int32 | 1.458× | 1.506× | 1.296× | 1.295× |
+| uint32 | 1.452× | 1.548× | 1.287× | 1.300× |
+| int64 | 1.196× | 1.175× | 1.169× | 1.167× |
+| uint64 | 1.153× | 1.163× | 1.163× | 1.165× |
+| float short | 1.333× | 1.344× | 1.240× | 1.298× |
+| double short | 1.407× | 1.389× | 1.254× | 1.262× |
 
-On both seeds overwrite won all 32 comparisons against ordinary fff and 29 against the reference. Żmij remained faster on mixed floats on both native hosts and mixed doubles on the M3 Max. The mixed double lead on Intel was small at 1.030× and 1.029×. These timings measure independent output slots. Appending fields to a shared buffer can change the cost of overlapping stores.
+Overwrite leads both ordinary fff and the reference in all 32 median comparisons on each seed. These timings measure independent output slots. Appending fields to a shared buffer can change the cost of overlapping stores.
 
 ```sh
 OVERWRITE=1 sh bench/format_fuzz.sh native wasmtime-simd wasmtime-swar
@@ -136,16 +173,20 @@ python3 bench/zmij_summary.py results/format/zmij/*.csv.gz
 
 ## How the current writer works
 
-The [C and C++ core](../../include/fff/format.h) uses block stores on little-endian systems when the caller provides 19 bytes for binary32 or 27 bytes for binary64. Smaller buffers work when the result fits. Ordinary `to_chars` changes only the bytes in `[first, result.ptr)`. The overwrite variant shares its rounding and notation logic and may use the rest of the range for packed digits and the exponent. A failed write leaves the whole buffer intact in both modes.
+The [C and C++ core](../../include/fff/detail/format/floating.h) uses block stores on little-endian systems when the caller provides 19 bytes for binary32 or 27 bytes for binary64. Smaller buffers work when the result fits. Ordinary `to_chars` changes only the bytes in `[first, result.ptr)`. The overwrite variant shares its rounding and notation logic and may use the rest of the range for packed digits and the exponent. A failed write leaves the whole buffer intact in both modes.
 
 Decimal integers split into blocks of eight digits. Two lookups of four digits each produce a block. The prefix length determines which one-, two- and four-byte stores fit. Stores that would cross the end of the result go to a local variable. Full blocks cover any overlap. The Intel implementation uses conditional moves to select addresses. This avoids unpredictable branches in the measured Clang build.
 
-1. For a binary value `m × 2^e` in the common range, choose a decimal scale `10^k` from the binary exponent, with k from 2 through 6. The multiplier `T = 2^(64+e) × 10^k` is an exact integer smaller than 2^64. The product `m × T` gives the decimal integer in its high word and the residue in its low word. Adding half of T to the residue tests whether a decimal lies inside the rounding interval. A carry rounds up. If the test succeeds and the result fits seven digits, the writer inserts the decimal point and trims fractional zeros.
-2. For a regular normal value, choose a coarse decimal step just wider than the binary rounding interval. A single scaled product and an unsigned carry test identify whether an integer fits, accounting for ties to even. If none fits, the next finer step suffices. Values too close to a rounding midpoint use the exact interval path.
-3. Count trailing zeros in packed digit bytes. NEON and SSSE3 insert the point with a byte shuffle. The scalar path selects the shifted bytes using two masks. Fixed notation wins ties in total length. When the integer has more digits than the round-trip significand, the writer fills in the exact units.
-4. Constant evaluation, short buffers, special values and ambiguous cases use the original interval calculation. It scales both binary boundaries, accounts for the asymmetric interval at powers of two and removes decimal places while an integer still fits.
+1. For binary32 integers with spacing from 1 to 64, emit the integer directly unless it is within 64 of a multiple of a million. Near those multiples a shorter scientific spelling might round to the same value.
+2. For common binary exponents, fit the decimal into 8 or 16 digits. The exact multiplier `T = 2^(64+e) × 10^k` maps the significand to a decimal integer and a residue. Adding half of T to the residue tests whether a decimal on this grid lies in the rounding interval. A carry rounds up. Subtracting the significand from a precomputed threshold gives the number of leading zeros to skip in parallel with the multiply.
+3. If the grid misses and the point lies beyond the first digit, one more digit suffices. The scaled interval is wider than a tenth, and its endpoints cannot be decimal grid points. Round the residue to tenths. The only binary fractions exactly halfway between tenths are 0.25 and 0.75, which round to 0.2 and 0.8. For other exponents the general path tests a coarse and a finer grid, including the uniform spacing of subnormals.
+4. Expand 16 digits with independent quotients by 10⁴, 10⁸ and 10¹². Apple Clang on ARM64 loads three verified reciprocals with `ldp` and `ldr`. NEON, SSSE3 and Wasm SIMD insert the point and select the prefix stores with byte shuffles. SWAR shifts two 64-bit words, keeping the last displaced digit when removing a leading zero.
+5. Fixed notation wins a length tie. If an integer needs more digits than its round-trip significand, emit its exact units. In scientific notation the exponent occupies at least four bytes. The ordinary writer can start its final four-byte significand stores at the exponent position and replace the overlap with the exponent without touching the suffix.
+6. Constant evaluation, short buffers, special values and unresolved rounding cases retain the exact interval calculation. It scales both binary boundaries, accounts for asymmetric intervals at powers of two and removes decimal places while an integer still fits.
 
-The [generator](../../tools/format_powers.py) verifies both coarse endpoints for every regular binary significand at every exponent. For each parity it splits the exact and approximate affine functions at their crossing. Their floors are ordered within each piece, so equality of integer floor sums proves pointwise equality. It also verifies the reciprocal divisions used to pack digits. The general path uses 39,832 bytes of factors and exponent text before alignment. The four-digit lookup adds 40,000 bytes and the short decimal scales add 768 bytes. The generator checks the scale bounds and asymmetric intervals at powers of two.
+The [generator](../../tools/format_powers.py) verifies both coarse endpoints for every regular binary significand at every exponent. For each parity it splits the exact and approximate affine functions at their crossing. Their floors are ordered within each piece, so equality of integer floor sums proves pointwise equality. The same check covers reciprocal divisions for all integers below 10¹⁶. Before alignment the general factors and exponent text take 39,832 bytes. The four-digit lookup takes 40,000 bytes, the fixed scales take 1,424 bytes, vector masks take 434 bytes and Apple’s reciprocals take 24 bytes.
+
+The [long test](../../tests/format_exhaustive.cpp) compares both output APIs with `std::to_chars` on all 4,278,190,080 finite binary32 encodings and 100,000,000 binary64 samples. The latter cover hundredths and adjacent values, random finite bit patterns and large integers. It also checks every byte following the ordinary result and the byte beyond the overwrite buffer.
 
 ```sh
 python3 tools/format_powers.py
@@ -153,6 +194,8 @@ clang++ -std=c++20 -O3 -Iinclude tests/format.cpp -o build/check-format
 build/check-format
 clang++ -std=c++20 -O3 -pthread -Iinclude tests/format_exhaustive.cpp -o build/check-all
 build/check-all
+clang++ -std=c++20 -O3 -pthread -Iinclude -DFFF_SWAR tests/format_exhaustive.cpp -o build/check-swar
+build/check-swar
 ```
 
 ## Earlier standard library comparison

@@ -3,7 +3,7 @@
 set -eu
 experiments=$(sh bench/experiments/headers.sh "build/trials/check-stops")
 # Retired flags must never dispatch a public header to a trial kernel.
-if grep -En 'FFF_(STOPS|INT_KERNEL|RUN64|WEIGHTED|CHAIN|WHOLE|EXPERIMENTAL_ASM|WRITE_TRIAL|ARM_ORDER|AVX512)' include/fff/*; then
+if grep -rEn 'FFF_(STOPS|INT_KERNEL|RUN64|WEIGHTED|CHAIN|WHOLE|EXPERIMENTAL_ASM|WRITE_TRIAL|ARM_ORDER|AVX512)' include/fff; then
   echo "Experimental kernel selection found in a public header" >&2
   exit 1
 fi

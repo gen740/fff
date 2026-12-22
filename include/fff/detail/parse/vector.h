@@ -1,4 +1,4 @@
-#include "shuffle.inc"
+#include "../tables/shuffle.inc"
 #if defined(__aarch64__)
 FFF_INLINE uint64_t fff_arm_digits(uint8x16_t digits) {
   uint8x16_t pairs =

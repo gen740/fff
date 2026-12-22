@@ -1,6 +1,6 @@
 # Kernel experiments
 
-Install only [`include/fff/`](../../include/fff/). Its [dispatcher](../../include/fff/fff_c.h) selects the measured implementation for the target. The old experiment numbers identify historical benchmark rows. Defining them against the installed headers has no effect.
+Install only [`include/fff/`](../../include/fff/). Its [dispatcher](../../include/fff/detail/config.h) selects the measured implementation for the target. The old experiment numbers identify historical benchmark rows. Defining them against the installed headers has no effect.
 
 ## How the defaults were chosen
 
@@ -18,7 +18,7 @@ The AVX-512 scanner is retained for compile and disassembly experiments. There i
 
 ## Reproduce a comparison
 
-Run from the repository root. [headers.sh](headers.sh) copies the shared API and tables into a build directory together with the experimental files in [fff/](fff/). Those files preserve the candidates and selector logic from `0244dc9`. At extraction the staged tree matched that revision byte for byte. Use the original revision for a fully frozen build if shared code changes later.
+Run from the repository root. [headers.sh](headers.sh) copies the shared API and tables into a build directory together with the experimental files in [fff/](fff/). Those files preserve the candidates and selector logic from `0244dc9`. The earlier seven-digit writer keeps its [scale table](fff/format_scales.inc) here. The installed writer uses eight- and sixteen-digit blocks. Use the original revision for a fully frozen build if shared code changes later.
 
 The scripts below prepare that tree automatically. In a paired study, `selected` compiles directly against the public headers. The legacy configuration names belong to the experiment tree. Keep new trial code here and move only the measured winner into the library.
 

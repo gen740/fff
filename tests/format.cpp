@@ -116,8 +116,8 @@ template <class T> void edges() {
     check(T(i / 10000.0), 10, true);
     check(T(i * 100000), 10, true);
   }
-  // Straddle each binary exponent and decimal scale in the short path.
-  for (int e = -7; e <= 16; ++e) {
+  // Straddle each binary exponent and decimal scale in the block writer.
+  for (int e = -7; e <= L::digits - 2; ++e) {
     for (double scale : {100., 1000., 10000., 100000., 1000000.}) {
       T x = T(std::ceil(std::ldexp(scale, e)) / scale);
       check(x, 10, true);
@@ -125,6 +125,10 @@ template <class T> void edges() {
       check(std::nextafter(x, T(0)), 10, true);
       check(std::nextafter(x, L::infinity()), 10, true);
     }
+  }
+  for (U bits = 1; bits < 32; ++bits) {
+    check(std::bit_cast<T>(bits), 10, true);
+    check(-std::bit_cast<T>(bits), 10, true);
   }
   for (T x : {T(1.25), T(10002000), T(123456792), T(1.2345678901234568e20),
               T(9999999), T(1e7), T(0.0001), T(1e16)}) {
@@ -135,6 +139,18 @@ template <class T> void edges() {
 int main() {
   edges<float>();
   edges<double>();
+  // At the end of a full block the point itself spills into the last pair.
+  check(3904696585486031.5, 10, true);
+  // Dropping one leading zero brings the displaced digit back into the block.
+  check(-911241.774168025, 10, true);
+  // A shorter scientific spelling can round back to an integer near
+  // a multiple of a million. Exercise both sides of the exclusion zone.
+  for (int i : {9, 10, 17, 100, 999, 1000, 1073})
+    for (int delta = -65; delta <= 65; ++delta) {
+      auto value = float(i * 1000000 + delta);
+      check(value, 10, true);
+      check(-value, 10, true);
+    }
   char buf[8];
   for (int base : {-1, 0, 1, 37}) {
     memset(buf, '!', sizeof buf);

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fff/fff.h>
+#include <limits>
 #include <string>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -65,6 +66,13 @@ int main() {
   write(UINT64_MAX);
   write(1.25);
   write(1.25f);
+  write(3904696585486031.5);
+  write(-911241.774168025);
+  write(-999999936.0f);
+  write(1e-99);
+  write(-1e-100);
+  write(std::numeric_limits<float>::denorm_min());
+  write(-std::numeric_limits<double>::denorm_min());
   write(-1.2345678e-35f);
   write(-0.00012345678f);
   write(-0.00012345678901234567);

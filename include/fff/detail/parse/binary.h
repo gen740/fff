@@ -2,7 +2,7 @@
 // significant decimal digits, scaled to the position of the last retained
 // digit.
 FFF_DATA uint64_t fff_factors[] = {
-#include "powers.inc"
+#include "../tables/powers.inc"
 };
 FFF_TEMPLATE FFF_CX bool fff_digit(FFF_CHAR c) {
   return c >= (FFF_CHAR)('0') && c <= (FFF_CHAR)('9');
@@ -91,16 +91,6 @@ FFF_COLD_FN bool fff_above(const FFF_CHAR *p, const FFF_CHAR *last,
   return odd;
 }
 
-FFF_CX uint64_t fff_high_product(uint64_t a, uint64_t b) {
-#if defined(__SIZEOF_INT128__) && !defined(FFF_PURE_C)
-  return (uint64_t)(((__uint128_t)(a)*b) >> 64);
-#else
-  uint64_t x = a >> 32, y = b >> 32;
-  uint64_t t =
-      x * (uint32_t)(b) + ((uint64_t)((uint32_t)(a)) * (uint32_t)(b) >> 32);
-  return x * y + (t >> 32) + ((y * (uint32_t)(a) + (uint32_t)(t)) >> 32);
-#endif
-}
 FFF_TEMPLATE
 FFF_FORCE FFF_CX FFF_RESULT fff_binary(const FFF_CHAR *start,
                                        const FFF_CHAR *digits_end,

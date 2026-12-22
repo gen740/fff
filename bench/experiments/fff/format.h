@@ -373,6 +373,7 @@ FFF_INLINE uint32_t fff_split_four(uint32_t x) {
 
 // The digits are binary bytes. Count trailing zeros before adding ASCII.
 #include "format_quads.inc"
+#include "format_scales.inc"
 FFF_FORCE FFF_INLINE uint64_t fff_eightq(uint32_t x) {
   return fff_quad[x / 10000] | ((uint64_t)fff_quad[x % 10000] << 32);
 }

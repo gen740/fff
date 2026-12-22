@@ -1,6 +1,8 @@
 """Generate and certify the scaled rounding intervals used by to_chars."""
 from pathlib import Path
 
+TABLES = Path('include/fff/detail/tables')
+
 
 def floor_sum(n, a, b, d):
     """Sum floor((a*i + b) / d) for 0 <= i < n by swapping axes."""
@@ -38,7 +40,7 @@ for e in range(-1074, 972):
         rows[q] = upper
 
 assert sorted(rows) == list(range(-324, 293))
-with Path('include/fff/format_powers.inc').open('w') as out:
+with (TABLES / 'format_powers.inc').open('w') as out:
     out.write('// Generated and checked by tools/format_powers.py\n')
     for q, v in sorted(rows.items()):
         out.write(f'{{0x{v >> 64:016x}ULL, 0x{v % 2**64:016x}ULL}}, // {q}\n')
@@ -62,10 +64,15 @@ def factor(e, f, bits):
     assert n < d <= 10*n
     B = 1 << bits
     t = (n*B*B + d-1)//d
+    if -bits <= e < 0:
+        # In this range the high word alone is exact. The spacing of
+        # the tenfold residue exceeds the near-half window of 16.
+        assert t % B == 0 and bits + e - q + 1 > 4
     for odd in (0, 1):
         # m = m0 + 2*i. Odd m excludes both endpoints.
-        m0 = (1 << f) + odd
-        count = 1 << (f-1)
+        # The smallest exponent also serves all nonzero subnormals.
+        m0 = (2 - odd) if e == (-149 if f == 23 else -1074) else (1 << f) + odd
+        count = ((2 << f) - m0 + 1) // 2
         h = t//(2*B) - odd
         assert 0 < h < B//2 - 1
         # Smallest allowed integer in [(m-1/2)*P, (m+1/2)*P].
@@ -99,46 +106,71 @@ def generate_fast_tables():
         word = int.from_bytes(text, 'little') | (len(text) << 56)
         lines.append(f'0x{word:016x}ULL,')
     lines.append('};')
-    Path('include/fff/format_grid.inc').write_text('\n'.join(lines)+'\n')
+    (TABLES / 'format_grid.inc').write_text('\n'.join(lines)+'\n')
 
 
 generate_fast_tables()
 
 
 def generate_digits():
-    # At most seven digits, with the point after at least one digit.
+    # Each lookup stores four decimal digits as bytes in reading order.
     lines = ['// Generated and checked by tools/format_powers.py',
              'FFF_DATA uint32_t fff_quad[10000] = {']
     for i in range(0, 10000, 8):
         words = [int.from_bytes(bytes(map(int, f'{j:04d}')), 'little')
                  for j in range(i, i+8)]
         lines.append('  ' + ' '.join(f'0x{word:08x},' for word in words))
-    lines += ['};', 'typedef struct { uint64_t mul, low, sep, dot; } fff_write_scale;',
-              'FFF_DATA fff_write_scale fff_write_scales[] = {']
-    for exponent in range(-7, 17):
-        k = max(2, min(6, 6 - ((exponent+1)*1233 >> 12)))
-        dot = 7-k
-        for f in (23, 52):
-            shift = f - exponent - k
-            # m*5^k/2^shift. Since 5^k is odd, an endpoint
-            # (2*m +/- 1)*5^k/2^(shift+1) cannot be an integer.
-            assert 0 < 5**k < 2**shift and shift < 64
-            t = 5**k << (64-shift)
-            assert t % 2 == 0
-            low = (1 << f)*t
-            # There can be only one removable leading zero. Below
-            # one, keep the zero in the units place. Accepted values
-            # are between 0.001 and 99999.99, so fixed always wins.
-            assert dot == 1 or low >= 100000 << 64
-            assert 1000*low >= (10**k << 64)
-            # For an asymmetric power of two the lower endpoint
-            # changes. A hit in the wider interval must be exact.
-            assert (low + t//2) % (1 << 64) >= t or low % (1 << 64) == 0
-        multiplier = 5**k << (64+exponent+k-23)
-        bit = 1 << (8*dot)
-        lines.append(f'  {{0x{multiplier:016x}ULL, 0x{bit-1:x}ULL, 0x{46*bit:x}ULL, {dot}}},')
-    lines.append('};')
-    Path('include/fff/format_quads.inc').write_text('\n'.join(lines)+'\n')
+    lines += ['};', '#ifdef FFF_APPLE_DIGITS', 'FFF_DATA uint64_t fff_divisors[] = {']
+    for base, shift in [(10**4, 66), (10**8, 78), (10**12, 94)]:
+        mul = ((1 << shift) + base - 1)//base
+        check_floors(10**16, mul, 0, 1 << shift, 1, 0, base)
+        lines.append(f'  {mul}ULL,')
+    lines += ['};', '#endif', 'typedef struct { uint64_t mul, layout; } fff_fixed_scale;']
+    for width, f in [(8, 23), (16, 52)]:
+        lines.append(f'FFF_DATA fff_fixed_scale fff_fixed{width}[] = {{')
+        for exponent in range(-7, f):
+            e = exponent - f
+            k = min(width - 1, -1 - ((e * 78913) >> 18))
+            shift = -e - k
+            assert 0 < shift < 64 and 5**k < 1 << shift
+            mul = 5**k << (64 - shift)
+            dot = width - k
+            # The first and last significands bound the packed integer.
+            low, high = (1 << f) * mul, ((2 << f) - 1) * mul
+            assert ((high + mul//2) >> 64) < 10**width
+            if dot > 1:
+                assert exponent >= 0 and 10*mul > 1 << 64
+                assert low >> 64 >= 10**(5 if width == 8 else 14)
+            # A power of two has a narrower lower interval. The exact
+            # value is on the selected grid for all these exponents.
+            assert low % (1 << 64) == 0
+            # Over a factor of two the integer can gain at most one
+            # decimal digit. Encode the transition as a borrow in
+            # layout - m. Fractions always keep their leading zero.
+            def first(n):
+                return ((10**n << 64) - mul//2 + mul-1)//mul
+
+            base = 0
+            if dot > 1:
+                base = int(1 << f < first(width-1))
+                base += int(width == 8 and 1 << f < first(width-2))
+            cut = min(2 << f, first(width-base)) if base else 2 << f
+            layout = (dot << 56) + (base << (f+1)) + cut-1
+            for m in (1 << f, cut-1, min(cut, (2 << f)-1), (2 << f)-1):
+                z = (m*mul + mul//2) >> 64
+                skip = int(z < 10**(width-1)) + int(width == 8 and z < 10**(width-2))
+                assert ((layout-m) >> (f+1)) & 3 == (skip if dot > 1 else 0)
+            lines.append(f'  {{0x{mul:016x}ULL, 0x{layout:016x}ULL}},')
+        lines.append('};')
+    # The last two bytes allow a 16-byte load after skipping leading zeros.
+    lines.append('#ifdef FFF_VECTOR_DIGITS')
+    lines.append('FFF_DATA unsigned char fff_fixed_masks[17][18] = {')
+    for dot in range(17):
+        mask = list(range(16))
+        mask.insert(dot, 255)
+        lines.append('  {' + ', '.join(map(str, mask + [255])) + '},')
+    lines += ['};', '#endif']
+    (TABLES / 'format_quads.inc').write_text('\n'.join(lines)+'\n')
 
 
 generate_digits()

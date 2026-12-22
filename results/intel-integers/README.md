@@ -17,12 +17,12 @@ The [previous](before/summary.csv) and [16-byte AVX2](after/summary.csv) measure
 
 ## What changed
 
-The old integer scanner first advanced past a sign, checked the first digit, dispatched by the remaining length and looked up the diagonal of a table for decimal points. The [new scanner](../../include/fff/integer.h) keeps the sign in the input window.
+The old integer scanner first advanced past a sign, checked the first digit, dispatched by the remaining length and looked up the diagonal of a table for decimal points. The [new scanner](../../include/fff/detail/parse/integer_prefix.h) keeps the sign in the input window.
 
 * For 1–3 bytes it reads the first, middle and last byte. GCC on unsigned 32-bit values tests those bytes together with XOR and a SWAR range check, then weights the first digit by length. A sign or a non-digit uses the general short prefix logic, which masks duplicate bytes.
 * For 4–16 bytes, `vpmaskmovd` reads only complete four-byte lanes from the front. An overlapping final word fills lane 3. A [generated shuffle](../../tools/shuffle.py) removes duplicates. For example, at length 11, the first two lanes hold bytes 0–7 and the last holds bytes 7–10. The shuffle keeps 0–7 and appends 8–10.
 * A comparison finds the first non-digit. An accepted sign gets excluded from the stop mask. Unsigned saturating subtraction maps either sign to zero. Sliding a 16-byte read across 32 shuffle indices right-aligns the valid digits. The reduction forms two eight-digit values.
-* For longer spans a full 16-byte load is safe. The [continuation](../../include/fff/decimal.h) for 64-bit types uses a bounded overlapping word ending at the lesser of the supplied end and byte count 20. An earlier stop suppresses the continuation. Leading zeros and long overflows still consume the correct prefix. No padding is required.
+* For longer spans a full 16-byte load is safe. The [continuation](../../include/fff/detail/parse/integer.h) for 64-bit types uses a bounded overlapping word ending at the lesser of the supplied end and byte count 20. An earlier stop suppresses the continuation. Leading zeros and long overflows still consume the correct prefix. No padding is required.
 
 ## Matched kernels
 

@@ -3,9 +3,11 @@
 # from the library so a missing trial header fails the build.
 set -eu
 dest=${1:?expected a build directory}/experiments
-mkdir -p "$dest/fff"
-cp include/fff/fff.h include/fff/api.h include/fff/parsed.h include/fff/pow10.h \
-   include/fff/hex.h include/fff/short.h include/fff/swar.h include/fff/powers.inc \
-   include/fff/format_grid.inc include/fff/format_powers.inc include/fff/format_quads.inc \
+detail=include/fff/detail
+mkdir -p "$dest/fff/detail/cpp"
+cp "$detail"/cpp/*.h "$dest/fff/detail/cpp/"
+# The archived C kernels use flat includes and their own shuffle table.
+cp include/fff/fff.h "$detail"/parse/hex.h "$detail"/parse/short.h \
+   "$detail"/parse/swar.h "$detail"/tables/powers.inc "$detail"/tables/format_*.inc \
    bench/experiments/fff/* "$dest/fff/"
 printf '%s\n' "$dest"

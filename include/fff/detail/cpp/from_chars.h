@@ -1,3 +1,37 @@
+namespace detail {
+constexpr chars_format effective_format(chars_format f) noexcept {
+#ifdef FFF_DEFAULT_PLUS
+  f |= chars_format::allow_leading_plus;
+#endif
+#ifdef FFF_DEFAULT_SKIP_SPACE
+  f |= chars_format::skip_white_space;
+#endif
+  return f;
+}
+template <class T, class C>
+[[gnu::always_inline]] constexpr from_chars_result_t<C>
+floating(const C *p, const C *end, T &out, parse_options_t<C> opt,
+         performance_hints hints = performance_hints::none) {
+  using U = std::conditional_t<sizeof(T) == 4, uint32_t, uint64_t>;
+  auto a = fff_detail::fff_floating(p, end, sizeof(T) == 4,
+                                    unsigned(effective_format(opt.format)),
+                                    opt.decimal_point, unsigned(hints));
+  if (a.ec != EINVAL)
+    out = std::bit_cast<T>(U(a.bits));
+  return {a.ptr, std::errc(a.ec)};
+}
+template <class T, class C>
+[[gnu::always_inline]] constexpr from_chars_result_t<C>
+integer(const C *p, const C *end, T &out, parse_options_t<C> opt) {
+  auto a = fff_detail::fff_integer(p, end, (std::numeric_limits<T>::max)(),
+                                   std::is_signed_v<T>, opt.base,
+                                   unsigned(effective_format(opt.format)));
+  if (!a.ec)
+    out = T(a.bits);
+  return {a.ptr, std::errc(a.ec)};
+}
+} // namespace detail
+
 template <class T, class C = char>
 [[gnu::always_inline]] constexpr from_chars_result_t<C>
 from_chars_advanced(const C *p, const C *end, T &out,
