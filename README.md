@@ -4,7 +4,7 @@ A header-only, correctly rounded, high-performance number parser and formatter f
 
 [Documentation](https://gen740.github.io/fff/) · [Benchmarks](https://gen740.github.io/fff/benchmarks/) · [Timing summary CSV](docs/benchmarks/histograms.csv)
 
-C11 and C++20 share the same decimal scanner and IEEE 754 converter. Copy the entire [include/fff](include/fff) directory, including `detail/`, and put its parent on the include path. All runtime paths, constant evaluation, special values and exact rounding use code in that directory. There is no external runtime library, padding requirement, locale setup or heap allocation.
+C11 and C++20 share the same decimal scanner and IEEE 754 converter. Copy the entire [include/fff](include/fff) directory, including `detail/`, and put its parent on the include path. All runtime paths, constant evaluation, special values and exact rounding use code in that directory. The library needs no padding, locale setup or heap allocation. For targets without libc or a C++ standard library, see [freestanding builds](#freestanding-builds).
 
 ## C11
 
@@ -19,19 +19,18 @@ int main(void) {
 }
 ```
 
-Compile directly with `cc -std=c11 -O3 -Iinclude example.c`. The suffixes are f64, f32, i64, u64, i32 and u32. Integer functions default to decimal. Append `_base` and pass the base as the fourth argument to select 2–36. Pass a valid half-open range and an output pointer. Input can end without a NUL byte. The returned ptr points to the first unconsumed character. The ec field is 0, EINVAL for invalid syntax or ERANGE for range errors. Invalid syntax and integer overflow leave the output unchanged. Floating overflow and underflow to zero store signed infinity and signed zero respectively.
+Compile directly with `cc -std=c11 -O3 -Iinclude example.c`. The suffixes are f64, f32, i64, u64, i32 and u32. Integer functions default to decimal. Append `_base` and pass the base as the fourth argument to select 2–36. Pass a valid half-open range and an output pointer. Input can end without a NUL byte. The returned ptr points to the first unconsumed character. The `ec` field is zero for success, `FFF_EINVAL` for invalid syntax or `FFF_ERANGE` for range errors. Invalid syntax and integer overflow leave the output unchanged. Floating overflow and underflow to zero store signed infinity and signed zero respectively.
 
 ## C++20
 
 ```cpp
 #include <fff/fff.h>
-#include <string_view>
 
 int main() {
-    constexpr std::string_view text = "-12345e-2,more";
+    constexpr char text[] = "-12345e-2,more";
     double value{};
-    auto r = fff::from_chars(text.data(), text.data() + text.size(), value);
-    return r.ec == std::errc{} && r.ptr == text.data() + 9 && value == -123.45 ? 0 : 1;
+    auto r = fff::from_chars(text, text + sizeof(text) - 1, value);
+    return r && r.ptr == text + 9 && value == -123.45 ? 0 : 1;
 }
 ```
 
@@ -45,9 +44,9 @@ if (r) {
 }
 ```
 
-Use `<fff/fff.h>` and `<string_view>`. In C11, use `fff_to_result r = fff_to_chars_f64(buf, buf + sizeof buf, -12.375);` and check `r.ec == 0`. The other suffixes are f32, i32, u32, i64 and u64. Integer writers accept base 2–36 as an optional fourth argument in C++ or via the C functions ending in `_base`. An invalid base reports EINVAL and leaves the pointer at the start.
+Use `<fff/fff.h>` and `<string_view>`. In C11, use `fff_to_result r = fff_to_chars_f64(buf, buf + sizeof buf, -12.375);` and check `r.ec == 0`. The other suffixes are f32, i32, u32, i64 and u64. Integer writers accept base 2–36 as an optional fourth argument in C++ or via the C functions ending in `_base`. An invalid base reports `fff::errc::invalid_argument` in C++ or `FFF_EINVAL` in C and leaves the pointer at the start.
 
-The writer returns the end of the output without appending a NUL. Insufficient space leaves the buffer unchanged and returns the supplied end with `std::errc::value_too_large` or EOVERFLOW. Float and double support shortest round-trip output, signed zero, inf and nan. NaN payloads are discarded. Precision and explicit floating-point format options are outside this initial API. See the [algorithm and measurements](results/format/README.md).
+The writer returns the end of the output without appending a NUL. Insufficient space leaves the buffer unchanged and returns the supplied end with `fff::errc::value_too_large` in C++ or `FFF_EOVERFLOW` in C. Float and double support shortest round-trip output, signed zero, inf and nan. NaN payloads are discarded. Precision and explicit floating-point format options are outside this initial API. See the [algorithm and measurements](results/format/README.md).
 
 The ordinary `to_chars` functions in C and C++ preserve every byte in `[r.ptr, last)`. On little-endian targets, supplying at least 19 bytes for float or 27 for double enables block writes. Smaller buffers work when the result fits.
 
@@ -130,6 +129,7 @@ The [dispatcher](include/fff/detail/config.h) uses the compiler target and featu
 
 | Option | Purpose |
 |---|---|
+| `FFF_NO_STD` | Freestanding C11 or C++20 with compiler headers only |
 | `FFF_PURE_C` | Portable SWAR and 32-bit product limbs, without SIMD headers or inline assembly |
 | `FFF_NO_BUILTINS` | Portable bit counts |
 | `FFF_INTRINSICS` | Disable handwritten assembly while retaining target intrinsics |
@@ -138,6 +138,30 @@ The [dispatcher](include/fff/detail/config.h) uses the compiler target and featu
 | `FFF_DISABLE_SIMD` | Use the scalar decimal scanner |
 
 Copy only `include/fff/` for distribution. Historical compiler switches for forcing individual kernels have moved to the [benchmark experiments](bench/experiments/README.md). That guide links each selection to the measurements and shows how to rebuild the comparisons.
+
+### Freestanding builds
+
+Define `FFF_NO_STD` before including either public header, consistently across all translation units. The parser and writer keep their usual APIs, including C++ constant evaluation and performance hints. You can combine this option with `FFF_PURE_C` to use the portable kernels. To compile with only Clang's own system headers, use the following flags.
+
+```sh
+headers="$(clang -print-resource-dir)/include"
+clang -std=c11 -O3 -ffreestanding -nostdinc -isystem "$headers" \
+  -DFFF_NO_STD -Iinclude -c example.c
+clang++ -std=c++20 -O3 -ffreestanding -fno-exceptions -fno-rtti \
+  -nostdinc -isystem "$headers" -DFFF_NO_STD -Iinclude -c example.cpp
+```
+
+In C++, check the result as a boolean or compare `r.ec` with `fff::errc::invalid_argument`, `fff::errc::result_out_of_range` or `fff::errc::value_too_large`. In hosted builds `fff::errc` aliases `std::errc`. In C, use zero for success and `FFF_EINVAL`, `FFF_ERANGE` or `FFF_EOVERFLOW` for errors. In hosted builds those constants match `EINVAL`, `ERANGE` and `EOVERFLOW` respectively.
+
+Clang supplies `float.h`, `stdbool.h`, `stddef.h`, `stdint.h` and any target intrinsic headers. No libc or C++ library headers are needed. Toolchains can still emit runtime calls for operations such as stack protection or wide arithmetic. Check the linked image for your target. The standalone tests use `-fno-stack-protector` to exclude the compiler's stack guard runtime from this check.
+
+The [freestanding test](bench/check-freestanding.sh) restricts include paths to the compiler headers and fff, checks native objects for undefined symbols and runs both language versions. The optional cross checks use LLD for bare ARM64 and x86-64 links and Wasmtime for scalar and SIMD execution.
+
+```sh
+sh bench/check-freestanding.sh
+# With ld.lld, wasm-ld, Wasmtime and a Clang supporting wasm32
+ELF=1 WASM_CC=clang sh bench/check-freestanding.sh
+```
 
 ## Inspect fuzz inputs
 

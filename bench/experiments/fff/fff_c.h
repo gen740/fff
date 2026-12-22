@@ -7,6 +7,10 @@
 #include <stdint.h>
 #include <string.h>
 
+// Hosted definitions for the shared parsing kernels and C++ API.
+#define FFF_COPY memcpy
+enum { FFF_EINVAL = EINVAL, FFF_ERANGE = ERANGE, FFF_EOVERFLOW = EOVERFLOW };
+
 #if FLT_RADIX != 2 || FLT_MANT_DIG != 24 || DBL_MANT_DIG != 53 ||              \
     FLT_MAX_EXP != 128 || DBL_MAX_EXP != 1024
 #error "fff requires IEEE binary32 and binary64"
@@ -53,6 +57,7 @@ enum { FFF_UNPREDICTABLE_SIGN = 1, FFF_ASSUME_NEAREST = 2 };
 #endif
 
 #ifdef __cplusplus
+#include "detail/cpp/traits.h"
 #include <bit>
 #include <type_traits>
 #define FFF_DATA inline constexpr
@@ -432,6 +437,7 @@ FFF_INT_API(u32, uint32_t, UINT32_MAX, false)
 #undef FFF_LOCAL_PLANES
 #undef FFF_PLANES
 #endif
+#undef FFF_COPY
 #undef FFF_INT_API
 #undef FFF_PARSED
 #undef FFF_CORE

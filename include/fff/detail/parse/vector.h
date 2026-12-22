@@ -63,8 +63,8 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end, bool full,
                           vld1_u8((const uint8_t *)(end - 8)));
     else {
       uint32_t a, b;
-      memcpy(&a, p, 4);
-      memcpy(&b, end - 4, 4);
+      FFF_COPY(&a, p, 4);
+      FFF_COPY(&b, end - 4, 4);
       bytes = vreinterpretq_u8_u32(vcombine_u32(
           vcreate_u32((uint64_t)a | ((uint64_t)b << 32)), vdup_n_u32(0)));
     }
@@ -115,8 +115,8 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end, bool full,
                                  _mm_loadl_epi64((const __m128i *)(end - 8)));
     else {
       int a, b;
-      memcpy(&a, p, 4);
-      memcpy(&b, end - 4, 4);
+      FFF_COPY(&a, p, 4);
+      FFF_COPY(&b, end - 4, 4);
       bytes = _mm_unpacklo_epi32(_mm_cvtsi32_si128(a), _mm_cvtsi32_si128(b));
     }
     bytes = _mm_shuffle_epi8(

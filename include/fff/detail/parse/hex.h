@@ -62,9 +62,9 @@ FFF_COLD_FN FFF_RESULT fff_hex(const FFF_CHAR *first, const FFF_CHAR *end,
   if ((sci || !fixed) && p != end && (*p == 'p' || *p == 'P'))
     scale += fff_exponent(&p, end);
   if (sci && !fixed && p == digits_end)
-    FFF_RETURN(first, EINVAL, 0);
+    FFF_RETURN(first, FFF_EINVAL, 0);
   uint64_t bits = m ? fff_hex_bits(m, scale, sticky, single) : 0;
   uint64_t inf = single ? 0x7f800000u : 0x7ff0000000000000ULL;
-  int error = m && (!bits || bits == inf) ? ERANGE : 0;
+  int error = m && (!bits || bits == inf) ? FFF_ERANGE : 0;
   FFF_RETURN(p, error, bits | ((uint64_t)neg << (single ? 31 : 63)));
 }

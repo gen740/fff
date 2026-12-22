@@ -3,9 +3,9 @@
 FFF_INLINE fff_fragment fff_integer_tail(const char *p, const char *end) {
   uint32_t w;
   if (end - p >= 4)
-    memcpy(&w, p, 4);
+    FFF_COPY(&w, p, 4);
   else {
-    memcpy(&w, end - 4, 4);
+    FFF_COPY(&w, end - 4, 4);
     w = (uint32_t)((uint64_t)w >> ((4 - (end - p)) * 8));
   }
   return fff_unpack(w);
@@ -18,7 +18,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
   first = fff_spaces(first, end, f);
 
   if (first == end || base < 2 || base > 36)
-    FFF_RETURN(first, EINVAL, 0);
+    FFF_RETURN(first, FFF_EINVAL, 0);
   bool neg = is_signed && *first == '-';
   const FFF_CHAR *start =
       first + (neg || (*first == '+' && fff_has(f, FFF_ALLOW_LEADING_PLUS)));
@@ -54,7 +54,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
         p = first + a.n;
         m = a.m;
         if (a.n <= sign)
-          FFF_RETURN(first, EINVAL, 0);
+          FFF_RETURN(first, FFF_EINVAL, 0);
         // With AVX2 the length check is independent of the SIMD stop mask.
         bool done = a.n < 16;
 #ifdef FFF_INT_AVX2
@@ -63,7 +63,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
 #endif
         if (done) {
           if (max_value < 9999999999999999ULL && m > limit)
-            FFF_RETURN(p, ERANGE, 0);
+            FFF_RETURN(p, FFF_ERANGE, 0);
           FFF_RETURN(p, 0, neg ? 0 - m : m);
         }
         // For narrower targets test the 16-byte prefix immediately. The
@@ -74,7 +74,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
           // delimiter ended the prefix, ignore all bytes from this window.
           unsigned len = end - first < 20 ? (unsigned)(end - first) : 20;
           uint32_t w;
-          memcpy(&w, first + (len - 4), 4);
+          FFF_COPY(&w, first + (len - 4), 4);
           w = (uint32_t)((uint64_t)w >> (8 * (20 - len)));
           fff_fragment frag = fff_unpack(a.n == 16 ? w : 0);
 #else
@@ -98,7 +98,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
           if (p == end || !fff_digit(*p)) {
 #endif
             if (overflow || m > limit)
-              FFF_RETURN(p, ERANGE, 0);
+              FFF_RETURN(p, FFF_ERANGE, 0);
             FFF_RETURN(p, 0, neg ? 0 - m : m);
           }
         }
@@ -106,13 +106,13 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
     }
 #else
     if (start == end || !fff_digit(*start))
-      FFF_RETURN(first, EINVAL, 0);
+      FFF_RETURN(first, FFF_EINVAL, 0);
     fff_prefix a = fff_initial(start, end, false, NULL);
     p += a.n;
     m = a.m;
     if (a.n && a.n < 16) {
       if (m > limit)
-        FFF_RETURN(p, ERANGE, 0);
+        FFF_RETURN(p, FFF_ERANGE, 0);
       FFF_RETURN(p, 0, neg ? 0 - m : m);
     }
     FFF_IF(FFF_NARROW && FFF_LITTLE) {
@@ -128,11 +128,11 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
     }
 #endif
     if (overflow || m > limit)
-      FFF_RETURN(fff_skip_digits(p, end), ERANGE, 0);
+      FFF_RETURN(fff_skip_digits(p, end), FFF_ERANGE, 0);
     while (p != end && fff_digit(*p)) {
       unsigned d = *p++ - '0';
       if (m > limit / 10 || (m == limit / 10 && d > limit % 10))
-        FFF_RETURN(fff_skip_digits(p, end), ERANGE, 0);
+        FFF_RETURN(fff_skip_digits(p, end), FFF_ERANGE, 0);
       m = m * 10 + d;
     }
   } else {
@@ -150,8 +150,8 @@ FFF_FORCE FFF_CX FFF_RESULT fff_integer(const FFF_CHAR *first,
     }
   }
   if (p == start)
-    FFF_RETURN(first, EINVAL, 0);
+    FFF_RETURN(first, FFF_EINVAL, 0);
   if (overflow || m > limit)
-    FFF_RETURN(p, ERANGE, 0);
+    FFF_RETURN(p, FFF_ERANGE, 0);
   FFF_RETURN(p, 0, neg ? 0 - m : m);
 }

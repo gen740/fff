@@ -11,19 +11,19 @@ FFF_FORCE FFF_INLINE char *fff_u32_digits(char *p, uint32_t x, bool neg,
   *p = '-';
   p += neg;
   uint16_t two;
-  memcpy(&two, fff_pairs + hi * 2 + (n == 9), 2);
+  FFF_COPY(&two, fff_pairs + hi * 2 + (n == 9), 2);
   if (overwrite) {
     unsigned prefix = n > 8 ? n - 8 : 0;
     uint64_t low = w[0] >> ((8 + prefix - n) * 8);
-    memcpy(p, &two, 2);
-    memcpy(p + prefix, &low, 8);
+    FFF_COPY(p, &two, 2);
+    FFF_COPY(p + prefix, &low, 8);
     return p + n;
   }
   uint64_t first = n <= 8 ? w[0] >> ((8 - n) * 8) : two;
   uint64_t unused;
   char *discard = (char *)&unused;
   fff_tiny(p, first, n);
-  memcpy(fff_slot(p + (n & 7), discard, n, 8), w, 8);
+  FFF_COPY(fff_slot(p + (n & 7), discard, n, 8), w, 8);
   return p + n;
 }
 FFF_FORCE FFF_INLINE char *fff_u64_digits(char *p, uint64_t m, bool neg,
@@ -43,15 +43,15 @@ FFF_FORCE FFF_INLINE char *fff_u64_digits(char *p, uint64_t m, bool neg,
   if (overwrite) {
     // For one or two blocks, the last store covers the unused middle.
     unsigned lead = ((n - 1) & 7) + 1;
-    memcpy(p, &first, 8);
-    memcpy(p + lead, &b, 8);
-    memcpy(p + (n > 16 ? n - 8 : lead), &a, 8);
+    FFF_COPY(p, &first, 8);
+    FFF_COPY(p + lead, &b, 8);
+    FFF_COPY(p + (n > 16 ? n - 8 : lead), &a, 8);
     return p + n;
   }
   fff_tiny(p, first, n);
   uint64_t discard;
-  memcpy(fff_slot(p + (n & 7), (char *)&discard, n, 8), &middle, 8);
-  memcpy(fff_slot(p + (n & 7) + 8, (char *)&discard, n, 16), &a, 8);
+  FFF_COPY(fff_slot(p + (n & 7), (char *)&discard, n, 8), &middle, 8);
+  FFF_COPY(fff_slot(p + (n & 7) + 8, (char *)&discard, n, 16), &a, 8);
   return p + n;
 }
 #endif
@@ -70,7 +70,7 @@ FFF_FORCE FFF_CX fff_to_result fff_write_integer(char *p, char *end, uint64_t m,
 #endif
     unsigned n = fff_width(m);
     if ((size_t)(end - p) < n + neg)
-      return fff_written(end, EOVERFLOW);
+      return fff_written(end, FFF_EOVERFLOW);
     // At least one digit fits. A positive number overwrites the sign.
     *p = '-';
     p += neg;
@@ -89,13 +89,13 @@ FFF_FORCE FFF_CX fff_to_result fff_write_integer(char *p, char *end, uint64_t m,
     }
     const char *src = buf + 20 - n;
     if (n >= 8) {
-      memcpy(p, src, 8);
+      FFF_COPY(p, src, 8);
       if (n > 16)
-        memcpy(p + 8, src + 8, 4);
-      memcpy(p + n - 8, buf + 12, 8);
+        FFF_COPY(p + 8, src + 8, 4);
+      FFF_COPY(p + n - 8, buf + 12, 8);
     } else if (n >= 4) {
-      memcpy(p, src, 4);
-      memcpy(p + n - 4, buf + 16, 4);
+      FFF_COPY(p, src, 4);
+      FFF_COPY(p + n - 4, buf + 16, 4);
     } else {
       p[0] = src[0];
       p[n / 2] = src[n / 2];
@@ -104,7 +104,7 @@ FFF_FORCE FFF_CX fff_to_result fff_write_integer(char *p, char *end, uint64_t m,
     return fff_written(p + n, 0);
   }
   if (base < 2 || base > 36)
-    return fff_written(p, EINVAL);
+    return fff_written(p, FFF_EINVAL);
   char tmp[64];
   unsigned n = 0;
   do {
@@ -113,7 +113,7 @@ FFF_FORCE FFF_CX fff_to_result fff_write_integer(char *p, char *end, uint64_t m,
     m /= (unsigned)base;
   } while (m);
   if ((size_t)(end - p) < n + neg)
-    return fff_written(end, EOVERFLOW);
+    return fff_written(end, FFF_EOVERFLOW);
   if (neg)
     *p++ = '-';
   while (n)

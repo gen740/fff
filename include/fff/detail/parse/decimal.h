@@ -5,7 +5,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
                                          unsigned hints) {
   first = fff_spaces(first, end, f);
   if (first == end)
-    FFF_RETURN(first, EINVAL, 0);
+    FFF_RETURN(first, FFF_EINVAL, 0);
   if (fff_has(f, FFF_HEX))
     return fff_hex(first, end, single, f, dot);
   bool nearest = fff_has(hints, FFF_ASSUME_NEAREST);
@@ -17,7 +17,14 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
            ? (neg | ((*first == '+') & fff_has(f, FFF_ALLOW_LEADING_PLUS)))
            : (neg || (*first == '+' && fff_has(f, FFF_ALLOW_LEADING_PLUS))));
   bool json = fff_has(f, 32), fort = fff_has(f, 64);
+#ifdef FFF_NO_STD
+  // Clang can fold the empty prefix into a call to memset at -O0.
+  fff_prefix h;
+  h.m = 0;
+  h.n = h.point = 0;
+#else
   fff_prefix h = fff_empty_prefix();
+#endif
   bool exponent = false;
   bool general = f == FFF_GENERAL && dot == '.';
   if (general)
@@ -73,7 +80,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
     if (complete) {
       unsigned n = (unsigned)length - 16;
       uint32_t w;
-      memcpy(&w, end - 4, 4);
+      FFF_COPY(&w, end - 4, 4);
       // The load overlaps validated input. Pad on the left with ASCII zeros.
       uint32_t mask = (uint32_t)(0xffffffffULL << (32 - 8 * n));
       uint32_t x = (w & mask) | (0x30303030u & ~mask);
@@ -120,7 +127,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
     return fff_special(first, start, end, single, neg, f);
   if (json && (*first == '+' || point == start || (point && point + 1 == p) ||
                (*start == '0' && (point ? point : p) - start > 1)))
-    FFF_RETURN(first, EINVAL, 0);
+    FFF_RETURN(first, FFF_EINVAL, 0);
   if (fff_has(f, FFF_JS_RULE) && *start == '0' &&
       (point ? point : p) - start > 1) {
     const FFF_CHAR *last = point ? point : p;
@@ -129,7 +136,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
       while (k != last && *k < '8')
         ++k;
     if (!fff_has(f, FFF_JS_SLOPPY_RULE) || k == last)
-      FFF_RETURN(first, EINVAL, 0);
+      FFF_RETURN(first, FFF_EINVAL, 0);
   }
   const FFF_CHAR *digits_end = p;
   int64_t q = discarded - (point ? p - point - 1 : 0);
@@ -138,7 +145,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_floating(const FFF_CHAR *first,
        (fort && (*p == 'd' || *p == 'D' || *p == '+' || *p == '-'))))
     q += fff_decimal_exponent(&p, end, !fort);
   if (fff_has(f, FFF_SCIENTIFIC) && !fff_has(f, FFF_FIXED) && p == digits_end)
-    FFF_RETURN(first, EINVAL, 0);
+    FFF_RETURN(first, FFF_EINVAL, 0);
   // For general decimals, send the rest straight to the integer converter.
   // Avoid another rounding-mode check and branch on the remaining inputs.
 #if defined(FFF_APPLE_NEON) || defined(FFF_INTEL_CLANG_AVX2)

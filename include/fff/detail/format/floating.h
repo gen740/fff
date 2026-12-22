@@ -4,8 +4,8 @@
 FFF_FORCE FFF_INLINE void fff_insert_point(const uint64_t *words, int pos,
                                            uint64_t *lo, uint64_t *hi) {
   fff_digit_vector v = fff_point_vector(words, pos, 0);
-  memcpy(lo, &v, 8);
-  memcpy(hi, (const char *)&v + 8, 8);
+  FFF_COPY(lo, &v, 8);
+  FFF_COPY(hi, (const char *)&v + 8, 8);
 }
 
 FFF_FORCE FFF_INLINE char *fff_write_normal(char *first, uint64_t raw,
@@ -68,27 +68,27 @@ FFF_FORCE FFF_INLINE char *fff_write_normal(char *first, uint64_t raw,
     fff_insert_point(words, 1, &lo, &hi);
     uint64_t end = (words[1] >> 56) | ((uint64_t)('0' + tail) << 8);
     if (overwrite) {
-      memcpy(p, &lo, 8);
+      FFF_COPY(p, &lo, 8);
       if (!single)
-        memcpy(p + 8, &hi, 8);
-      memcpy(p + width, &end, 2);
-      memcpy(p + len, &exp, 8);
+        FFF_COPY(p + 8, &hi, 8);
+      FFF_COPY(p + width, &end, 2);
+      FFF_COPY(p + len, &exp, 8);
     } else {
       // All exponents occupy at least four bytes. Clamp each
       // four-byte store to their start, then replace the overlap.
-      memcpy(p, &lo, 4);
-      memcpy(p + (len < 4 ? len : 4), (char *)&lo + 4, 4);
+      FFF_COPY(p, &lo, 4);
+      FFF_COPY(p + (len < 4 ? len : 4), (char *)&lo + 4, 4);
       if (!single) {
-        memcpy(p + (len < 8 ? len : 8), &hi, 4);
-        memcpy(p + (len < 12 ? len : 12), (char *)&hi + 4, 4);
+        FFF_COPY(p + (len < 8 ? len : 8), &hi, 4);
+        FFF_COPY(p + (len < 12 ? len : 12), (char *)&hi + 4, 4);
       }
-      memcpy(p + (len < width ? len : width), &end, 2);
-      memcpy(p + len, &exp, 4);
+      FFF_COPY(p + (len < width ? len : width), &end, 2);
+      FFF_COPY(p + len, &exp, 4);
       if (!single) {
         // A second overlapping store covers both e+99 and e+100.
         unsigned diff = (exp >> 56) - 4;
         uint32_t high = exp >> (8 * diff);
-        memcpy(p + len + diff, &high, 4);
+        FFF_COPY(p + len + diff, &high, 4);
       }
     }
     return p + len + (single ? 4 : exp >> 56);
@@ -100,9 +100,9 @@ FFF_FORCE FFF_INLINE char *fff_write_normal(char *first, uint64_t raw,
     if (e < -f) {
       if (overwrite) {
         // Fixed notation puts at most three zeros after the point.
-        memcpy(p, "0.000000", 8);
+        FFF_COPY(p, "0.000000", 8);
         p += 2 - point;
-        memcpy(p, words, width);
+        fff_copy_digits(p, words, single);
         p[width] = (char)('0' + tail);
         return p + n;
       }
@@ -115,9 +115,9 @@ FFF_FORCE FFF_INLINE char *fff_write_normal(char *first, uint64_t raw,
       if (point < -2)
         *p++ = '0';
       if (n == 16)
-        memcpy(p, words, 16);
+        FFF_COPY(p, words, 16);
       else if (n > width) {
-        memcpy(p, words, width);
+        fff_copy_digits(p, words, single);
         p[width] = (char)('0' + tail);
       } else
         fff_part(p, words[0], words[1], n);
@@ -128,8 +128,8 @@ FFF_FORCE FFF_INLINE char *fff_write_normal(char *first, uint64_t raw,
     uint64_t block[2];
     fff_digit_block(block, m << e, false);
     const char *buf = (const char *)block;
-    memcpy(p, buf + (16 - point), 8);
-    memcpy(p + point - 8, buf + 8, 8);
+    FFF_COPY(p, buf + (16 - point), 8);
+    FFF_COPY(p + point - 8, buf + 8, 8);
     return p + point;
   }
   int len = n > pos ? n + 1 : pos;
@@ -141,9 +141,9 @@ FFF_FORCE FFF_INLINE char *fff_write_normal(char *first, uint64_t raw,
   if (!overwrite && len < width) {
     fff_part(p, lo, hi, len);
   } else {
-    memcpy(p, &lo, 8);
+    FFF_COPY(p, &lo, 8);
     if (!single)
-      memcpy(p + 8, &hi, 8);
+      FFF_COPY(p + 8, &hi, 8);
     if (overwrite || len > width)
       p[width] = (char)end;
     if (overwrite || len > width + 1)

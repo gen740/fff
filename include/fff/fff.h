@@ -1,5 +1,6 @@
 #pragma once
 
+#ifndef FFF_NO_STD
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -8,10 +9,21 @@
 #include <limits>
 #include <system_error>
 #include <type_traits>
+#endif
 
 #include "fff_c.h"
 
 namespace fff {
+
+#ifdef FFF_NO_STD
+enum class errc {
+  invalid_argument = FFF_EINVAL,
+  result_out_of_range = FFF_ERANGE,
+  value_too_large = FFF_EOVERFLOW
+};
+#else
+using errc = std::errc;
+#endif
 
 enum class performance_hints : uint64_t {
   none = 0,
@@ -72,10 +84,8 @@ constexpr chars_format &operator^=(chars_format &a, chars_format b) noexcept {
 }
 template <class C> struct from_chars_result_t {
   const C *ptr;
-  std::errc ec;
-  constexpr explicit operator bool() const noexcept {
-    return ec == std::errc{};
-  }
+  errc ec;
+  constexpr explicit operator bool() const noexcept { return ec == errc{}; }
 };
 using from_chars_result = from_chars_result_t<char>;
 template <class C> struct parse_options_t {
@@ -88,23 +98,23 @@ template <class C> struct parse_options_t {
 };
 using parse_options = parse_options_t<char>;
 template <class T>
-struct is_supported_float_type : std::bool_constant<std::is_same_v<T, float> ||
-                                                    std::is_same_v<T, double>> {
-};
-template <class T> struct is_supported_integer_type : std::is_integral<T> {};
+struct is_supported_float_type
+    : fff_detail::bool_constant<fff_detail::is_same_v<T, float> ||
+                                fff_detail::is_same_v<T, double>> {};
+template <class T>
+struct is_supported_integer_type : fff_detail::is_integral<T> {};
 template <class C>
 struct is_supported_char_type
-    : std::bool_constant<
-          std::is_same_v<C, char> || std::is_same_v<C, wchar_t> ||
-          std::is_same_v<C, char8_t> || std::is_same_v<C, char16_t> ||
-          std::is_same_v<C, char32_t>> {};
+    : fff_detail::bool_constant<fff_detail::is_same_v<C, char> ||
+                                fff_detail::is_same_v<C, wchar_t> ||
+                                fff_detail::is_same_v<C, char8_t> ||
+                                fff_detail::is_same_v<C, char16_t> ||
+                                fff_detail::is_same_v<C, char32_t>> {};
 
 struct to_chars_result {
   char *ptr;
-  std::errc ec;
-  constexpr explicit operator bool() const noexcept {
-    return ec == std::errc{};
-  }
+  errc ec;
+  constexpr explicit operator bool() const noexcept { return ec == errc{}; }
 };
 
 #include "detail/cpp/from_chars.h"

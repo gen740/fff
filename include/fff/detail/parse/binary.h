@@ -17,7 +17,12 @@ FFF_COLD_FN bool fff_above(const FFF_CHAR *p, const FFF_CHAR *last,
                            FFF_CHAR dot, uint64_t m, int q,
                            uint64_t significand, int k, bool odd) {
   const uint32_t radix = 1000000000;
+#ifdef FFF_NO_STD
+  // Only [0, used) is live. Each new block is assigned before use.
+  uint32_t blocks[88];
+#else
   uint32_t blocks[88] = {0};
+#endif
   unsigned used = 0;
   for (uint64_t x = 2 * significand + 1; x; x /= radix)
     blocks[used++] = x % radix;
@@ -171,7 +176,7 @@ FFF_FORCE FFF_CX FFF_RESULT fff_binary_core(const FFF_CHAR *start,
     }
   }
   FFF_RESULT result = {
-      next, !normal_only && m && (bits == 0 || bits == inf) ? ERANGE : 0,
+      next, !normal_only && m && (bits == 0 || bits == inf) ? FFF_ERANGE : 0,
       bits | ((uint64_t)neg << (single ? 31 : 63))};
   return result;
 }

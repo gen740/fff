@@ -148,7 +148,7 @@ FFF_CX FFF_RESULT fff_special(const FFF_CHAR *first, const FFF_CHAR *p,
       FFF_RETURN(p, 0, bits | ((uint64_t)1 << (single ? 22 : 51)));
     }
   }
-  FFF_RETURN(first, EINVAL, 0);
+  FFF_RETURN(first, FFF_EINVAL, 0);
 }
 FFF_DATA uint32_t fff_ten[] = {1, 10, 100, 1000, 10000};
 typedef struct {
@@ -170,7 +170,7 @@ FFF_INLINE fff_fragment fff_unpack(uint32_t w) {
 }
 FFF_INLINE fff_fragment fff_four(const char *p) {
   uint32_t w;
-  memcpy(&w, p, 4);
+  FFF_COPY(&w, p, 4);
   return fff_unpack(w);
 }
 FFF_TEMPLATE
@@ -240,7 +240,7 @@ FFF_FORCE FFF_CX int64_t fff_decimal_exponent(const FFF_CHAR **cursor,
       // "1e+7" the word overlaps the mantissa. Keep only the 1–3 digits.
       unsigned n = (unsigned)(end - t) - 2;
       uint32_t w;
-      memcpy(&w, end - 4, 4);
+      FFF_COPY(&w, end - 4, 4);
       unsigned shift = 32 - n * 8;
       unsigned sign = (w >> (shift - 8)) & 255;
       uint32_t mask = 0xffffffffu << shift;

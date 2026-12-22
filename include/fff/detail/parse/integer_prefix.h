@@ -77,7 +77,7 @@ FFF_FORCE FFF_INLINE fff_prefix fff_x86_integer_head(const char *p,
     // Enable only complete 4-byte lanes. Insert the last four bytes in
     // lane 3, then drop duplicates and zero-fill beyond the supplied span.
     int last;
-    memcpy(&last, end - 4, 4);
+    FFF_COPY(&last, end - 4, 4);
     __m128i active =
         _mm_cmpgt_epi32(_mm_set1_epi32((int)len), _mm_setr_epi32(3, 7, 11, 16));
     bytes = _mm_maskload_epi32((const int *)p, active);
@@ -111,8 +111,8 @@ FFF_FORCE FFF_INLINE fff_prefix fff_integer_head(const char *p, const char *end,
   uint64_t clear = (uint64_t)sign * 255;
   if (len < 8) {
     uint32_t x, y;
-    memcpy(&x, p, 4);
-    memcpy(&y, end - 4, 4);
+    FFF_COPY(&x, p, 4);
+    FFF_COPY(&y, end - 4, 4);
     uint64_t a = x | ((uint64_t)y << ((len - 4) * 8));
     return fff_integer_partial(a & ~clear, fff_integer_stops(a, clear));
   }
@@ -168,7 +168,7 @@ FFF_FORCE FFF_INLINE fff_prefix fff_integer_head(const char *p, const char *end,
   // A delimiter in the word falls through to the general prefix scan.
   if (len < 12) {
     uint32_t w;
-    memcpy(&w, end - 4, 4);
+    FFF_COPY(&w, end - 4, 4);
     if (!(((w + 0x46464646u) | (w - 0x30303030u)) & 0x80808080u)) {
       unsigned n = (unsigned)len - 8;
       uint32_t x = w & (uint32_t)(0x0f0f0f0fULL << ((4 - n) * 8));

@@ -80,6 +80,15 @@ FFF_CX fff_to_result fff_written(char *p, int ec) {
 }
 
 #if FFF_LITTLE
+// Keep both copy sizes constant even in unoptimized freestanding builds.
+FFF_FORCE FFF_INLINE void fff_copy_digits(char *dst, const void *src,
+                                          bool single) {
+  if (single)
+    FFF_COPY(dst, src, 8);
+  else
+    FFF_COPY(dst, src, 16);
+}
+
 // The digits are binary bytes. Count trailing zeros before adding ASCII.
 FFF_INLINE int fff_used_bytes(uint64_t x) { return (71 - fff_clz(x)) / 8; }
 
@@ -151,9 +160,9 @@ FFF_FORCE FFF_INLINE void fff_tiny(char *p, uint64_t a, int n) {
   *p = (char)a;
   int off2 = (n & 3) == 3;
   uint64_t v2 = off2 ? a >> 8 : a;
-  memcpy(fff_slot(p + off2, discard, n, 2), &v2, 2);
+  FFF_COPY(fff_slot(p + off2, discard, n, 2), &v2, 2);
   uint64_t v4 = a >> ((n & 3) * 8);
-  memcpy(fff_slot(p + (n & 3), discard, n, 4), &v4, 4);
+  FFF_COPY(fff_slot(p + (n & 3), discard, n, 4), &v4, 4);
 }
 // The eight-byte store ends at the last digit for lengths 8..15.
 // For 16..18 it overlaps the full block already written by the caller.
@@ -162,7 +171,7 @@ FFF_FORCE FFF_INLINE void fff_part(char *p, uint64_t a, uint64_t b, int n) {
   char *discard = (char *)&unused;
   unsigned k = (n & 7) * 8;
   uint64_t last = (a >> k) | ((b << 1) << (63 - k));
-  memcpy(fff_slot(p + (n & 7), discard, n, 8), &last, 8);
+  FFF_COPY(fff_slot(p + (n & 7), discard, n, 8), &last, 8);
   fff_tiny(p, a, n);
 }
 #endif

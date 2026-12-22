@@ -8,8 +8,8 @@ FFF_WRITER_SAVE FFF_INLINE char *fff_exact_large(char *p, uint64_t m, int e,
   uint64_t block[2];
   fff_digit_block(block, high, false);
   const char *buf = (const char *)block;
-  memcpy(p, buf + (24 - point), 8);
-  memcpy(p + point - 16, buf + 8, 8);
+  FFF_COPY(p, buf + (24 - point), 8);
+  FFF_COPY(p + point - 16, buf + 8, 8);
   fff_write_eight(p + point - 8, (unsigned)(low % 100000000));
   return p + point;
 }
@@ -159,8 +159,8 @@ FFF_FORCE FFF_INLINE char *fff_fixed_block(char *first, uint64_t m, int e,
     uint16_t pair =
         (uint16_t)((dot == width ? '.' : words[1] >> 56) | (('0' + d) << 8));
     // At most two leading zeros were skipped, so a full store fits.
-    memcpy(p, &vec, width);
-    memcpy(p + width - skip, &pair, 2);
+    fff_copy_digits(p, &vec, single);
+    FFF_COPY(p + width - skip, &pair, 2);
     return p + width + 2 - skip;
   }
 
@@ -180,14 +180,14 @@ FFF_FORCE FFF_INLINE char *fff_fixed_block(char *first, uint64_t m, int e,
 #endif
   char last = (char)(words[1] >> 56);
   if (overwrite) {
-    memcpy(p, &vec, 16);
+    FFF_COPY(p, &vec, 16);
     if (!single)
       p[16] = last;
   } else {
     uint64_t dummy;
     char *trash = (char *)&dummy;
     if (!single) {
-      memcpy(fff_slot(p + 8, trash, len, 16), (const char *)&vec + 8, 8);
+      FFF_COPY(fff_slot(p + 8, trash, len, 16), (const char *)&vec + 8, 8);
       *fff_slot(p + 16, trash, len, 17) = last;
     }
 #ifdef FFF_VECTOR_DIGITS
@@ -200,16 +200,17 @@ FFF_FORCE FFF_INLINE char *fff_fixed_block(char *first, uint64_t m, int e,
     __m128i parts = _mm_shuffle_epi8(
         vec, _mm_loadu_si128((const __m128i *)fff_parts[len & 7]));
 #endif
-    memcpy(fff_slot(p + (len & 7), trash, len, 8), &parts, 8);
+    FFF_COPY(fff_slot(p + (len & 7), trash, len, 8), &parts, 8);
 #if defined(__aarch64__)
     uint32_t four = vgetq_lane_u32(vreinterpretq_u32_u8(parts), 2);
     uint16_t two = vgetq_lane_u16(vreinterpretq_u16_u8(parts), 6);
-    memcpy(fff_slot(p + (len & 3), trash, len, 4), &four, 4);
-    memcpy(fff_slot(p + (len & 1), trash, len, 2), &two, 2);
+    FFF_COPY(fff_slot(p + (len & 3), trash, len, 4), &four, 4);
+    FFF_COPY(fff_slot(p + (len & 1), trash, len, 2), &two, 2);
 #else
-    memcpy(fff_slot(p + (len & 3), trash, len, 4), (const char *)&parts + 8, 4);
-    memcpy(fff_slot(p + (len & 1), trash, len, 2), (const char *)&parts + 12,
-           2);
+    FFF_COPY(fff_slot(p + (len & 3), trash, len, 4), (const char *)&parts + 8,
+             4);
+    FFF_COPY(fff_slot(p + (len & 1), trash, len, 2), (const char *)&parts + 12,
+             2);
 #endif
     *p = *(const char *)&vec;
 #else
@@ -234,13 +235,13 @@ FFF_FORCE FFF_INLINE char *fff_fixed_integer(char *first, uint32_t value,
   digits >>= 8 * skip;
   *first = '-';
   char *p = first + neg;
-  memcpy(p, fff_pairs + 2 * hi + (n == 1), 2);
+  FFF_COPY(p, fff_pairs + 2 * hi + (n == 1), 2);
   if (overwrite)
-    memcpy(p + n, &digits, 8);
+    FFF_COPY(p + n, &digits, 8);
   else {
-    memcpy(p + n, &digits, 4);
+    FFF_COPY(p + n, &digits, 4);
     uint32_t back = (uint32_t)(digits >> ((4 - skip) * 8));
-    memcpy(p + n + 4 - skip, &back, 4);
+    FFF_COPY(p + n + 4 - skip, &back, 4);
   }
   return p + n + 8 - skip;
 }

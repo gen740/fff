@@ -10,7 +10,7 @@ FFF_INLINE uint64_t fff_nondigits(uint64_t v) {
 }
 FFF_INLINE uint64_t fff_swar_word(const char *p) {
   uint64_t v;
-  memcpy(&v, p, 8);
+  FFF_COPY(&v, p, 8);
   return v;
 }
 FFF_INLINE uint64_t fff_swar_pack(uint64_t v) {
@@ -35,8 +35,8 @@ FFF_INLINE fff_prefix fff_swar(const char *p, const char *end,
       b = fff_swar_word(end - 8) >> ((16 - len) * 8);
   } else {
     uint32_t x, y;
-    memcpy(&x, p, 4);
-    memcpy(&y, end - 4, 4);
+    FFF_COPY(&x, p, 4);
+    FFF_COPY(&y, end - 4, 4);
     a = x | ((uint64_t)(y) << ((len - 4) * 8));
   }
   bool neg = *p == '-';

@@ -39,10 +39,10 @@ parse_number_string(const C *p, const C *end, parse_options_t<C> opt,
   opt.format = detail::effective_format(opt.format);
   auto has = [&](F flag) { return (opt.format & flag) != F(0); };
   auto fail = [](const C *at, E error) {
-    parsed_number_string_t<C> r;
-    r.lastmatch = at;
-    r.error = error;
-    return r;
+    return parsed_number_string_t<C>{.lastmatch = at,
+                                     .error = error,
+                                     .integer = {nullptr, 0},
+                                     .fraction = {nullptr, 0}};
   };
   parsed_number_string_t<C> r;
   if (p == end)
@@ -113,9 +113,9 @@ parse_number_string(const C *p, const C *end, parse_options_t<C> opt,
       ++p;
     return fail(p, E::missing_exponential_part);
   }
-  r.valid = true;
-  r.lastmatch = p;
-  return r;
+  // Construct the result in place, including when copy elision is disabled.
+  return {r.exponent, r.mantissa,        p,         E::no_error, r.negative,
+          true,       r.too_many_digits, r.integer, r.fraction};
 }
 
 namespace detail {
@@ -127,7 +127,8 @@ constexpr uint64_t long_decimal(const parsed_number_string_t<C> &s,
   char digits[771];
   size_t n = 0;
   bool sticky = false;
-  for (auto part : {s.integer, s.fraction}) {
+  const span<const C> parts[] = {s.integer, s.fraction};
+  for (const auto &part : parts) {
     for (size_t i = 0; i < part.len(); ++i) {
       char c = char(part[i]);
       if (n == 0 && c == '0')
@@ -151,17 +152,16 @@ template <class T, class C>
 constexpr from_chars_result_t<C>
 from_chars_advanced(parsed_number_string_t<C> &s, T &out) noexcept {
   constexpr bool single = sizeof(T) == 4;
-  using U = std::conditional_t<single, uint32_t, uint64_t>;
   uint64_t bits = s.too_many_digits
                       ? detail::long_decimal(s, single)
                       : fff_detail::fff_binary<char>(
                             nullptr, nullptr, nullptr, '.', s.mantissa,
                             s.exponent, false, s.negative, single)
                             .bits;
-  out = std::bit_cast<T>(U(bits));
+  out = fff_detail::from_bits<T>(bits);
   auto magnitude = bits & (single ? 0x7fffffffu : 0x7fffffffffffffffULL);
   bool range = s.mantissa &&
                (magnitude == 0 ||
                 magnitude == (single ? 0x7f800000u : 0x7ff0000000000000ULL));
-  return {s.lastmatch, range ? std::errc::result_out_of_range : std::errc{}};
+  return {s.lastmatch, range ? errc::result_out_of_range : errc{}};
 }

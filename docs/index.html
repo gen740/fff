@@ -30,6 +30,7 @@
             <ul>
               <li><a href="#cpp">C++20</a></li>
               <li><a href="#c">C11</a></li>
+              <li><a href="#freestanding">Freestanding builds</a></li>
             </ul>
           </li>
           <li><a href="#result">Reading the result</a></li>
@@ -83,9 +84,18 @@
         </figure>
         <pre class="command" tabindex="0"><code>cc -std=c11 -O3 -Iinclude example.c -o example
 ./example</code></pre>
+        <h3 id="freestanding">Freestanding builds</h3>
+        <p>Define <code>FFF_NO_STD</code> in every translation unit to use fff without libc or the C++ standard library. Both examples above work with just the fff headers and Clang’s built-in headers.</p>
+        <pre class="command" tabindex="0"><code>headers="$(clang -print-resource-dir)/include"
+clang -std=c11 -O3 -ffreestanding -nostdinc -isystem "$headers" \
+  -DFFF_NO_STD -Iinclude -c example.c
+clang++ -std=c++20 -O3 -ffreestanding -fno-exceptions -fno-rtti \
+  -nostdinc -isystem "$headers" -DFFF_NO_STD -Iinclude -c example.cpp</code></pre>
+        <p>These commands produce object files. Check the final link for compiler-generated dependencies such as stack protection. To verify both APIs from the repository root, run <code>sh bench/check-freestanding.sh</code>.</p>
         <h2 id="result">Reading the result</h2>
         <p>Both examples exit with code 0 on success. The parser reads <code>-12.375</code> and leaves <code>result.ptr</code> at the comma, seven bytes from the start. To require a complete number, check that the call succeeded and <code>result.ptr == end</code>.</p>
         <p>Check <code>result.ec</code> before using the value. Invalid syntax leaves the destination unchanged. A range error means the value was too large or too small for the destination type.</p>
+        <p>In both build modes, check for <code>fff::errc::invalid_argument</code> or <code>fff::errc::result_out_of_range</code> in C++ and <code>FFF_EINVAL</code> or <code>FFF_ERANGE</code> in C. Hosted builds use <code>std::errc</code> and the platform’s errno values.</p>
         <p>For a custom decimal point or format in C++, pass <code>fff::parse_options</code> to <code>fff::from_chars_advanced</code>.</p>
         <h2 id="format">Writing numbers</h2>
         <p>Use <code>to_chars</code> to write a number into your own buffer. The result points one byte past the last character. No terminator is added.</p>
@@ -98,7 +108,7 @@
 }</code></pre>
         </figure>
         <p>Include <code>&lt;string_view&gt;</code> to use this example. In C11, call <code>fff_to_chars_f64(text, text + sizeof text, -12.375)</code> and check <code>r.ec == 0</code>. The other suffixes are <code>f32</code>, <code>i32</code>, <code>u32</code>, <code>i64</code> and <code>u64</code>.</p>
-        <p>Integers default to decimal. Pass a base from 2 to 36 as the fourth C++ argument or use the C function with <code>_base</code> appended. Floating point uses the shortest decimal that round-trips, choosing fixed notation when the two forms tie in length. A short buffer stays unchanged. The result points to the end and reports <code>std::errc::value_too_large</code> in C++ or <code>EOVERFLOW</code> in C.</p>
+        <p>Integers default to decimal. Pass a base from 2 to 36 as the fourth C++ argument or use the C function with <code>_base</code> appended. Floating point uses the shortest decimal that round-trips, choosing fixed notation when the two forms tie in length. A short buffer stays unchanged. The result points to the end and reports <code>fff::errc::value_too_large</code> in C++ or <code>FFF_EOVERFLOW</code> in C.</p>
         <h3 id="overwrite">Appending to a buffer</h3>
         <p>When the unused part of the buffer is scratch space, use <code>fff::to_chars_overwrite</code> or its C counterpart, such as <code>fff_to_chars_overwrite_f64</code>. The text and returned length match <code>to_chars</code>. A successful call may also change bytes in <code>[r.ptr, last)</code>. Start the next field at <code>r.ptr</code> and send only the finished prefix.</p>
         <p>Both writers accept exact-fit buffers without padding. They stay within the supplied range and leave the buffer unchanged on error. <a href="benchmarks/format.html#gain-arm64-double-mixed-pairs">Compare both writers on the same inputs</a>.</p>

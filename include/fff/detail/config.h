@@ -9,17 +9,16 @@
 #endif
 
 #ifdef __cplusplus
-#include <bit>
-#include <type_traits>
+#include "cpp/traits.h"
 #define FFF_DATA inline constexpr
 #define FFF_INLINE inline
 #define FFF_CX constexpr
 #define FFF_COLD_FN FFF_COLD constexpr
-#define FFF_CONSTANT() std::is_constant_evaluated()
+#define FFF_CONSTANT() fff_detail::is_constant_evaluated()
 #define FFF_IF if constexpr
 #define FFF_TEMPLATE template <class Char>
 #define FFF_CHAR Char
-#define FFF_NARROW (std::is_same_v<Char, char>)
+#define FFF_NARROW (fff_detail::is_same_v<Char, char>)
 #define FFF_RESULT fff_parsed<Char>
 #else
 #define FFF_DATA static const

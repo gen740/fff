@@ -67,7 +67,7 @@ FFF_WRITER_SAVE FFF_COLD_FN fff_to_result fff_write_float_exact(char *p,
   uint64_t fraction = raw & (((uint64_t)1 << f) - 1);
   if (exponent == (unsigned)(2 * bias + 1)) {
     if (end - p < 3 + (int)neg)
-      return fff_written(end, EOVERFLOW);
+      return fff_written(end, FFF_EOVERFLOW);
     if (neg)
       *p++ = '-';
     const char *s = fraction ? "nan" : "inf";
@@ -89,7 +89,7 @@ FFF_WRITER_SAVE FFF_COLD_FN fff_to_result fff_write_float_exact(char *p,
   bool scientific = sci < fixed;
   int length = scientific ? sci : fixed;
   if (end - p < length + (int)neg)
-    return fff_written(end, EOVERFLOW);
+    return fff_written(end, FFF_EOVERFLOW);
   if (neg)
     *p++ = '-';
   if (scientific) {

@@ -1,12 +1,24 @@
 #ifndef FFF_C_H
 #define FFF_C_H
 
-#include <errno.h>
 #include <float.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+// Only compiler-provided freestanding headers are needed in FFF_NO_STD.
+#ifdef FFF_NO_STD
+enum { FFF_EINVAL = 1, FFF_ERANGE = 2, FFF_EOVERFLOW = 3 };
+#if defined(__clang__) && __clang_major__ >= 11
+#define FFF_COPY __builtin_memcpy_inline
+#else
+#define FFF_COPY __builtin_memcpy
+#endif
+#else
+#include <errno.h>
 #include <string.h>
+enum { FFF_EINVAL = EINVAL, FFF_ERANGE = ERANGE, FFF_EOVERFLOW = EOVERFLOW };
+#define FFF_COPY memcpy
+#endif
 
 #if FLT_RADIX != 2 || FLT_MANT_DIG != 24 || DBL_MANT_DIG != 53 ||              \
     FLT_MAX_EXP != 128 || DBL_MAX_EXP != 1024
@@ -131,8 +143,8 @@ FFF_FORCE static inline fff_result
 fff_from_chars_f64(const char *first, const char *last, double *out) {
   FFF_PARSED a =
       FFF_CORE(fff_floating)(first, last, false, FFF_GENERAL, '.', 0);
-  if (a.ec != EINVAL)
-    memcpy(out, &a.bits, 8);
+  if (a.ec != FFF_EINVAL)
+    FFF_COPY(out, &a.bits, 8);
   fff_result r = {a.ptr, a.ec};
   return r;
 }
@@ -140,8 +152,8 @@ FFF_FORCE static inline fff_result
 fff_from_chars_f32(const char *first, const char *last, float *out) {
   FFF_PARSED a = FFF_CORE(fff_floating)(first, last, true, FFF_GENERAL, '.', 0);
   uint32_t bits = (uint32_t)a.bits;
-  if (a.ec != EINVAL)
-    memcpy(out, &bits, 4);
+  if (a.ec != FFF_EINVAL)
+    FFF_COPY(out, &bits, 4);
   fff_result r = {a.ptr, a.ec};
   return r;
 }
@@ -169,6 +181,7 @@ FFF_INT_API(i32, int32_t, INT32_MAX, true)
 FFF_INT_API(u32, uint32_t, UINT32_MAX, false)
 #undef FFF_INT_API
 
+#undef FFF_COPY
 #undef FFF_APPLE_DIGITS
 #undef FFF_VECTOR_DIGITS
 #undef FFF_WRITE_CMOV

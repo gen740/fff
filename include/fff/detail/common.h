@@ -46,12 +46,12 @@ FFF_CX int fff_clz(uint64_t v) {
 // All floating paths return object representations to both API layers.
 FFF_INLINE uint64_t fff_bits64(double x) {
   uint64_t v;
-  memcpy(&v, &x, 8);
+  FFF_COPY(&v, &x, 8);
   return v;
 }
 FFF_INLINE uint32_t fff_bits32(float x) {
   uint32_t v;
-  memcpy(&v, &x, 4);
+  FFF_COPY(&v, &x, 4);
   return v;
 }
 typedef struct {
@@ -59,13 +59,17 @@ typedef struct {
   int n, point;
 } fff_prefix;
 FFF_CX fff_prefix fff_empty_prefix(void) {
-  fff_prefix p = {0, 0, 0};
+  fff_prefix p;
+  p.m = 0;
+  p.n = p.point = 0;
   return p;
 }
 
 // High half of a 64-bit product, used in both directions.
 FFF_CX uint64_t fff_high_product(uint64_t a, uint64_t b) {
-#if defined(__SIZEOF_INT128__) && !defined(FFF_PURE_C)
+// Wasm lowers a wide multiply to a call to compiler-rt's __multi3.
+#if defined(__SIZEOF_INT128__) && !defined(FFF_PURE_C) &&                      \
+    !(defined(FFF_NO_STD) && defined(__wasm__))
   return (uint64_t)(((__uint128_t)(a)*b) >> 64);
 #else
   uint64_t x = a >> 32, y = b >> 32;

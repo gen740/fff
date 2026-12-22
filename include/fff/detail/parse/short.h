@@ -11,8 +11,8 @@ FFF_FORCE FFF_INLINE bool fff_short_number(const char *p, const char *end,
   // last loads cover the token. The shift discards any duplicated bytes.
   static const char zero[4] = {0};
   uint32_t a, b;
-  memcpy(&a, n >= 4 ? p : zero, 4);
-  memcpy(&b, n >= 4 ? end - 4 : zero, 4);
+  FFF_COPY(&a, n >= 4 ? p : zero, 4);
+  FFF_COPY(&b, n >= 4 ? end - 4 : zero, 4);
   uint32_t tiny = (uint8_t)p[0] | ((uint32_t)(uint8_t)p[n / 2] << 8) |
                   ((uint32_t)(uint8_t)end[-1] << 16);
   uint64_t head = n >= 4 ? a : tiny;

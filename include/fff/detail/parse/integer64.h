@@ -43,12 +43,12 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_i64_rare(const FFF_CHAR *p,
                                              bool sign, bool is_unsigned) {
   fff_i64_tail t = fff_i64_extend(p + sign, end, neg, is_unsigned);
   if (t.ptr == p + sign)
-    FFF_RETURN(p, EINVAL, 0);
+    FFF_RETURN(p, FFF_EINVAL, 0);
   if (is_unsigned) {
     if (t.ptr != end && fff_digit(*t.ptr))
-      FFF_RETURN(fff_skip_digits(t.ptr, end), ERANGE, 0);
+      FFF_RETURN(fff_skip_digits(t.ptr, end), FFF_ERANGE, 0);
   } else if (t.magnitude == UINT64_MAX)
-    FFF_RETURN(t.ptr, ERANGE, 0);
+    FFF_RETURN(t.ptr, FFF_ERANGE, 0);
   FFF_RETURN(t.ptr, 0, neg ? 0 - t.magnitude : t.magnitude);
 }
 
@@ -67,7 +67,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
     __m128i bytes = fff_x86_window(p, end);
     fff_prefix a = fff_x86_integer_reduce(bytes, sign);
     if (FFF_I64_UNLIKELY(a.n <= (int)sign))
-      FFF_RETURN(p, EINVAL, 0);
+      FFF_RETURN(p, FFF_EINVAL, 0);
     // Finish the sign here so the XMM case does not jump to the
     // sign correction at the end of the YMM reduction.
     uint64_t value = neg ? 0 - a.m : a.m;
@@ -79,7 +79,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
     if (n >= 32)
       return fff_i64_rare(p, end, neg, sign, is_unsigned);
     if (!fff_digit(*p))
-      FFF_RETURN(p, EINVAL, 0);
+      FFF_RETURN(p, FFF_EINVAL, 0);
     FFF_RETURN(end, 0, (uint64_t)(*p - '0'));
   }
 
@@ -101,8 +101,8 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
     // pair starts at the last multiple of 4 with two bytes available.
     const char *pair = p + ((n - 2) & ~(size_t)3);
     uint16_t x, y;
-    memcpy(&x, pair, 2);
-    memcpy(&y, end - 2, 2);
+    FFF_COPY(&x, pair, 2);
+    FFF_COPY(&y, end - 2, 2);
     tail = _mm_insert_epi16(_mm_cvtsi32_si128(y), x, 1);
     __m256i control = _mm256_load_si256((const __m256i *)fff_i64_load[n]);
     __m256i head = _mm256_maskload_epi32((const int *)p, control);
@@ -123,15 +123,15 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
   const unsigned max_digits = 19u + is_unsigned;
   if (FFF_I64_UNLIKELY(n - sign > max_digits)) {
     if (taken == n && p[sign] != '0')
-      FFF_RETURN(end, ERANGE, 0);
+      FFF_RETURN(end, FFF_ERANGE, 0);
     if (taken > max_digits + sign) {
       if (p[sign] != '0')
-        FFF_RETURN(p + taken, ERANGE, 0);
+        FFF_RETURN(p + taken, FFF_ERANGE, 0);
       return fff_i64_rare(p, end, neg, sign, is_unsigned);
     }
   }
   if (FFF_I64_UNLIKELY(taken <= sign))
-    FFF_RETURN(p, EINVAL, 0);
+    FFF_RETURN(p, FFF_EINVAL, 0);
 
   // Right-align the prefix in three groups of up to 8, 8 and 4 digits.
   // The sign becomes zero. Both halves reduce independently.
@@ -145,7 +145,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
   uint64_t both = (uint64_t)_mm_cvtsi128_si64(_mm256_castsi256_si128(halves));
   uint64_t front = (uint32_t)both * 100000000ULL + (both >> 32);
   uint32_t scale;
-  memcpy(&scale, row + 28, 4);
+  FFF_COPY(&scale, row + 28, 4);
   uint32_t tail_value = (uint32_t)_mm256_extract_epi32(halves, 4);
   uint64_t m = front * scale + tail_value;
   if (is_unsigned) {
@@ -154,7 +154,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
     if (FFF_I64_UNLIKELY((unsigned)(taken == 20) &
                          (front >= UINT64_MAX / 10000))) {
       if (front > UINT64_MAX / 10000 || tail_value > UINT64_MAX % 10000)
-        FFF_RETURN(p + taken, ERANGE, 0);
+        FFF_RETURN(p + taken, FFF_ERANGE, 0);
     }
     FFF_RETURN(p + taken, 0, m);
   }
@@ -162,7 +162,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
   // The 19-digit magnitude fits uint64_t. Only INT64_MIN may set bit 63.
   if (FFF_I64_UNLIKELY(m > INT64_MAX)) {
     if (!neg || m != (1ULL << 63))
-      FFF_RETURN(p + taken, ERANGE, 0);
+      FFF_RETURN(p + taken, FFF_ERANGE, 0);
   }
   FFF_RETURN(p + taken, 0, neg ? 0 - m : m);
 }
