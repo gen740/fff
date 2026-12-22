@@ -61,6 +61,8 @@ FFF_TEMPLATE FFF_CX const FFF_CHAR *fff_skip_digits(const FFF_CHAR *p,
     if (!FFF_CONSTANT()) {
 #if defined(FFF_HAS_VECTOR)
 #ifdef FFF_APPLE_NEON
+      if (end - p >= 128)
+        p = fff_skip128(p, end);
       while (end - p >= 64) {
         unsigned n = fff_run64(p);
         p += n;
@@ -70,6 +72,9 @@ FFF_TEMPLATE FFF_CX const FFF_CHAR *fff_skip_digits(const FFF_CHAR *p,
         if (end - p < 64)
           return p == end ? p : end - 64 + fff_run64(end - 64);
       }
+#elif defined(FFF_INTEL_CLANG_AVX2)
+      if (end - p >= 64)
+        return fff_avx2_digits(p, end);
 #endif
       while (end - p >= 16) {
 #if defined(__aarch64__)

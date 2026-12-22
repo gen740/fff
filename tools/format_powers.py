@@ -125,15 +125,23 @@ def generate_digits():
         mul = ((1 << shift) + base - 1)//base
         check_floors(10**16, mul, 0, 1 << shift, 1, 0, base)
         lines.append(f'  {mul}ULL,')
-    lines += ['};', '#endif', 'typedef struct { uint64_t mul, layout; } fff_fixed_scale;']
+    lines += ['};', '#endif', 'typedef struct { uint64_t half, layout; } fff_fixed_scale;']
+    lines += ['#ifdef __cplusplus', '#define FFF_TABLE_ALIGN(n) alignas(n)',
+              '#else', '#define FFF_TABLE_ALIGN(n) _Alignas(n)', '#endif']
     for width, f in [(8, 23), (16, 52)]:
-        lines.append(f'FFF_DATA fff_fixed_scale fff_fixed{width}[] = {{')
+        lines.append(f'FFF_TABLE_ALIGN(16) FFF_DATA fff_fixed_scale fff_fixed{width}[] = {{')
         for exponent in range(-7, f):
             e = exponent - f
             k = min(width - 1, -1 - ((e * 78913) >> 18))
             shift = -e - k
             assert 0 < shift < 64 and 5**k < 1 << shift
             mul = 5**k << (64 - shift)
+            # (2*m + 1) * half gives the upper endpoint exactly.
+            half = mul // 2
+            assert 2 * half == mul
+            if width == 8:
+                assert half % (1 << 32) == 0
+                assert ((4 << f) - 1) * (half >> 32) < 1 << 64
             dot = width - k
             # The first and last significands bound the packed integer.
             low, high = (1 << f) * mul, ((2 << f) - 1) * mul
@@ -160,16 +168,23 @@ def generate_digits():
                 z = (m*mul + mul//2) >> 64
                 skip = int(z < 10**(width-1)) + int(width == 8 and z < 10**(width-2))
                 assert ((layout-m) >> (f+1)) & 3 == (skip if dot > 1 else 0)
-            lines.append(f'  {{0x{mul:016x}ULL, 0x{layout:016x}ULL}},')
+            lines.append(f'  {{0x{half:016x}ULL, 0x{layout:016x}ULL}},')
         lines.append('};')
-    # The last two bytes allow a 16-byte load after skipping leading zeros.
     lines.append('#ifdef FFF_VECTOR_DIGITS')
-    lines.append('FFF_DATA unsigned char fff_fixed_masks[17][18] = {')
+    # A 16-byte shuffle can start at offset 0, 1 or 2. Align and pad
+    # each row so no load crosses a 32-byte boundary.
+    lines.append('FFF_TABLE_ALIGN(32) FFF_DATA unsigned char fff_fixed_masks[17][32] = {')
     for dot in range(17):
         mask = list(range(16))
         mask.insert(dot, 255)
         lines.append('  {' + ', '.join(map(str, mask + [255])) + '},')
-    lines += ['};', '#endif']
+    # Collect the 8-, 4- and 2-byte stores ending at each block
+    # boundary. Only the low three bits of the length are needed.
+    lines += ['};', 'FFF_TABLE_ALIGN(16) FFF_DATA unsigned char fff_parts[8][16] = {']
+    for n in range(8):
+        mask = [n % size + i for size in (8, 4, 2) for i in range(size)]
+        lines.append('  {' + ', '.join(map(str, mask + [0, 0])) + '},')
+    lines += ['};', '#endif', '#undef FFF_TABLE_ALIGN']
     (TABLES / 'format_quads.inc').write_text('\n'.join(lines)+'\n')
 
 

@@ -62,7 +62,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
                                             const FFF_CHAR *end, bool neg,
                                             bool sign, bool is_unsigned) {
   const size_t n = (size_t)(end - p);
-#ifdef FFF_INT_XMM_WINDOW
+#ifdef FFF_INTEL_CLANG_AVX2
   if (!is_unsigned && n - 2 <= 14) {
     // Two adjacent masks share one cache line. Fill lanes 0..2 with
     // complete dwords and assemble the last 0..4 bytes in lane 3.
@@ -95,7 +95,7 @@ FFF_FORCE FFF_INLINE FFF_RESULT fff_x86_i64(const FFF_CHAR *p,
   }
 
   __m256i bytes;
-#ifdef FFF_INT_XMM_WINDOW
+#ifdef FFF_INTEL_CLANG_AVX2
   if (!is_unsigned) {
     // For 17..31 bytes both 16-byte endpoints are in bounds. Discard
     // the overlap at the start of the second window and zero its tail.

@@ -55,19 +55,6 @@ FFF_FORCE FFF_INLINE fff_digit_vector fff_point_vector(const uint64_t *words,
 #endif
   return vec;
 }
-// A single shuffle selects the 8-, 4- and 2-byte fragments ending
-// at the block boundaries of a prefix of length n. For n >= 16 the
-// high word and optional last digit finish the prefix.
-FFF_DATA unsigned char fff_parts[8][16] = {
-    {0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 0, 1, 0, 0},
-    {1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 1, 2, 0, 0},
-    {2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5, 0, 1, 0, 0},
-    {3, 4, 5, 6, 7, 8, 9, 10, 3, 4, 5, 6, 1, 2, 0, 0},
-    {4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 0, 1, 0, 0},
-    {5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 1, 2, 0, 0},
-    {6, 7, 8, 9, 10, 11, 12, 13, 2, 3, 4, 5, 0, 1, 0, 0},
-    {7, 8, 9, 10, 11, 12, 13, 14, 3, 4, 5, 6, 1, 2, 0, 0},
-};
 #else
 typedef struct {
   uint64_t lo, hi;
@@ -96,10 +83,34 @@ FFF_FORCE FFF_INLINE fff_digit_vector fff_point_vector(const uint64_t *words,
 }
 #endif
 
-// Try a decimal grid with step greater than one ULP,
-// keeping a leading zero for fractions below 1. T = 2^(64+e)*10^k
-// is exact. The residue test admits at most one point. A coarser
-// decimal would be on this same grid, so trimming zeros suffices.
+FFF_FORCE FFF_INLINE fff_digit_vector fff_fixed_digits(const uint64_t *words,
+                                                       int dot, int skip,
+                                                       bool single) {
+#ifndef FFF_VECTOR_DIGITS
+  if (single) {
+    // Eight digits fit in one word. At dot == 8 the point falls
+    // outside the word and the unsigned shift produces a zero mask.
+    uint64_t x = words[0];
+    uint64_t bit = (uint64_t)256 << ((dot - 1) * 8);
+    uint64_t mask = 0 - bit;
+    uint64_t y = (x & ~mask) | ((x & mask) << 8) | (bit * '.');
+    unsigned shift = 8 * skip;
+    uint64_t last = x >> 56;
+    fff_digit_vector result;
+    result.lo = (y >> shift) | ((last << 1) << (63 - shift));
+    // Only a nine-byte result with no skipped zeros needs this byte.
+    result.hi = last;
+    return result;
+  }
+#else
+  (void)single;
+#endif
+  return fff_point_vector(words, dot, skip);
+}
+
+// Try a decimal grid with step greater than one ULP. At most one
+// grid point lies in the rounding interval. A coarser decimal would
+// be on this same grid, so trimming zeros suffices.
 FFF_FORCE FFF_INLINE char *fff_fixed_block(char *first, uint64_t m, int e,
                                            bool neg, bool single,
                                            bool overwrite) {
@@ -112,21 +123,36 @@ FFF_FORCE FFF_INLINE char *fff_fixed_block(char *first, uint64_t m, int e,
   // in the next two bits, in parallel with the product.
   int dot = scale.layout >> 56;
   int skip = ((scale.layout - m) >> (single ? 24 : 53)) & 3;
-  uint64_t t = scale.mul;
-  uint64_t r = m * t;
-  uint64_t shifted = r + (t >> 1);
-  uint64_t z = fff_high_product(m, t) + (shifted < r);
+  // With T = 2^(64+e) * 10^k, the upper endpoint (m + 1/2) * T
+  // gives the candidate in its high word and the residue in its low
+  // word. Form both directly, without propagating a rounding carry.
+  uint64_t upper = 2 * m + 1;
+  uint64_t half = scale.half;
+  uint64_t shifted, z;
+#if defined(__wasm__) || !defined(__SIZEOF_INT128__) || defined(FFF_PURE_C)
+  if (single) {
+    // All binary32 half steps have at least 32 trailing zero bits.
+    uint64_t product = upper * (half >> 32);
+    shifted = product << 32;
+    z = product >> 32;
+  } else
+#endif
+  {
+    shifted = upper * half;
+    z = fff_high_product(upper, half);
+  }
   uint64_t words[2];
   int used = fff_digit_block(words, z, single);
-  if (FFF_WRITE_RARE(shifted >= t)) {
+  if (FFF_WRITE_RARE((shifted >> 1) >= half)) {
     if (dot == 1)
       return NULL;
-    // Here t / 2^64 > 0.1. On a miss, rounding the residue to
+    // Here T / 2^64 > 0.1. On a miss, rounding the residue to
     // tenths gives a final digit in [1,9] on the next finer grid.
     // Only 0.25 and 0.75 can tie in binary. Round to 2 and 8.
+    uint64_t r = shifted - half;
     unsigned u = (unsigned)fff_high_product(r, 20);
     unsigned d = (u + (r != 0x4000000000000000ULL)) >> 1;
-    fff_digit_vector vec = fff_point_vector(words, dot, skip);
+    fff_digit_vector vec = fff_fixed_digits(words, dot, skip, single);
     *first = '-';
     char *p = first + neg;
     int width = single ? 8 : 16;
@@ -143,7 +169,7 @@ FFF_FORCE FFF_INLINE char *fff_fixed_block(char *first, uint64_t m, int e,
   if (FFF_WRITE_RARE(dot > used + 4))
     return NULL;
   int len = fff_fixed_length(dot, used + 1) - skip;
-  fff_digit_vector vec = fff_point_vector(words, dot, skip);
+  fff_digit_vector vec = fff_fixed_digits(words, dot, skip, single);
   *first = '-';
   char *p = first + neg;
 #if defined(FFF_WRITE_CMOV) || defined(FFF_APPLE_DIGITS)
@@ -165,6 +191,7 @@ FFF_FORCE FFF_INLINE char *fff_fixed_block(char *first, uint64_t m, int e,
       *fff_slot(p + 16, trash, len, 17) = last;
     }
 #ifdef FFF_VECTOR_DIGITS
+    // One shuffle gathers the 8-, 4- and 2-byte stores for this prefix.
 #if defined(__aarch64__)
     uint8x16_t parts = vqtbl1q_u8(vec, vld1q_u8(fff_parts[len & 7]));
 #elif defined(__wasm_simd128__)

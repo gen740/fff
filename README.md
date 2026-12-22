@@ -112,7 +112,7 @@ Prefer the ordinary overload for predictable fixed-width doubles or when `last` 
 
 ## Implementation
 
-Include [fff_c.h](include/fff/fff_c.h) for C11 or [fff.h](include/fff/fff.h) for C++20. These headers load the internal files in dependency order. Both APIs share the [parser](include/fff/detail/parse/), [formatter](include/fff/detail/format/) and [generated tables](include/fff/detail/tables/). The [C++ wrappers](include/fff/detail/cpp/) add overloads and constant evaluation.
+Include [fff_c.h](include/fff/fff_c.h) for C11 or [fff.h](include/fff/fff.h) for C++20. These headers load the internal files in dependency order. Both APIs share the [parser](include/fff/detail/parse/), [formatter](include/fff/detail/format/) and [generated tables](include/fff/detail/tables/). The [C++ API](include/fff/detail/cpp/) calls the shared core directly from its typed overloads. It also implements two-stage parsing with `parse_number_string` and direct decimal scaling with `integer_times_pow10`.
 
 [The scanner](include/fff/detail/parse/decimal.h) consumes a numeric prefix once. A 16-byte window detects stops and compacts digits on NEON, SSSE3 or Wasm SIMD128. Bounded overlapping 4- or 8-byte loads handle shorter spans. A [SWAR variant](include/fff/detail/parse/swar.h) and portable scalar code cover other configurations. The decimal continuation carries the accumulated mantissa and position, appends up to four digits at once and skips runs beyond 19 significant digits. Exponents and the position of the decimal point contribute to one scale.
 

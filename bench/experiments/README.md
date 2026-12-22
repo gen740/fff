@@ -16,6 +16,8 @@ Times below are medians in ns per conversion from the linked studies. Each compa
 
 The AVX-512 scanner is retained for compile and disassembly experiments. There is no AVX-512 hardware result behind a default. Other targets use the general vector, SWAR or scalar implementation according to their feature and byte-order macros.
 
+The [function placement study](../../results/layout/README.md) covers inline and cold attributes, aligned kernels and the long-digit loops. Run `sh bench/experiments/layout/run.sh` for paired parser measurements in both link orders.
+
 ## Reproduce a comparison
 
 Run from the repository root. [headers.sh](headers.sh) copies the shared API and tables into a build directory together with the experimental files in [fff/](fff/). Those files preserve the candidates and selector logic from `0244dc9`. The earlier seven-digit writer keeps its [scale table](fff/format_scales.inc) here. The installed writer uses eight- and sixteen-digit blocks. Use the original revision for a fully frozen build if shared code changes later.

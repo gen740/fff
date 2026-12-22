@@ -38,7 +38,7 @@ FFF_DATA unsigned char fff_int_splice[13][16] = {
 #else
 #define FFF_ALIGN32 _Alignas(32)
 #endif
-#ifdef FFF_INT_XMM_WINDOW
+#ifdef FFF_INTEL_CLANG_AVX2
 FFF_ALIGN32 FFF_DATA unsigned char fff_i64_window[32][32] = {
 {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128},
 {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128},

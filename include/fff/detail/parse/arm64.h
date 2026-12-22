@@ -58,3 +58,42 @@ FFF_INLINE unsigned fff_run64(const char *p) {
   uint8x16_t all = vpaddq_u8(ab, cd);
   return fff_ctz(vreinterpretq_u64_u8(vpaddq_u8(all, all))[0]);
 }
+
+// The caller has at least 128 bytes. Keep the next load address independent
+// of the horizontal maximum. On a failed block fff_run64 locates the stop.
+FFF_FORCE FFF_INLINE const char *fff_skip128(const char *p, const char *end) {
+  unsigned v;
+  __asm__(".p2align 6\n"
+          "1:\n"
+          "ldp q0,q1,[%[ptr],#0]\n"
+          "ldp q2,q3,[%[ptr],#32]\n"
+          "ldp q4,q5,[%[ptr],#64]\n"
+          "ldp q6,q7,[%[ptr],#96]\n"
+          "sub v0.16b,v0.16b,%[zero].16b\n"
+          "sub v1.16b,v1.16b,%[zero].16b\n"
+          "sub v2.16b,v2.16b,%[zero].16b\n"
+          "sub v3.16b,v3.16b,%[zero].16b\n"
+          "sub v4.16b,v4.16b,%[zero].16b\n"
+          "sub v5.16b,v5.16b,%[zero].16b\n"
+          "sub v6.16b,v6.16b,%[zero].16b\n"
+          "sub v7.16b,v7.16b,%[zero].16b\n"
+          "umax v0.16b,v0.16b,v1.16b\n"
+          "umax v2.16b,v2.16b,v3.16b\n"
+          "umax v4.16b,v4.16b,v5.16b\n"
+          "umax v6.16b,v6.16b,v7.16b\n"
+          "umax v0.16b,v0.16b,v2.16b\n"
+          "umax v4.16b,v4.16b,v6.16b\n"
+          "umax v0.16b,v0.16b,v4.16b\n"
+          "umaxv b0,v0.16b\n"
+          "fmov %w[val],s0\n"
+          "cmp %w[val],#9\n"
+          "b.hi 2f\n"
+          "add %[ptr],%[ptr],#128\n"
+          "cmp %[ptr],%[limit]\n"
+          "b.ls 1b\n"
+          "2:\n"
+          : [ptr] "+&r"(p), [val] "=&r"(v)
+          : [limit] "r"(end - 128), [zero] "w"(vdupq_n_u8(48))
+          : "cc", "memory", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7");
+  return p;
+}

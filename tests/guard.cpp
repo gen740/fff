@@ -172,11 +172,24 @@ int main() {
         }
       }
     }
-    for (size_t n = 0; n <= 200; ++n) {
+    for (size_t n = 0; n <= 576; ++n) {
       std::string long_value = "0." + std::string(19 + n, '5');
       check(long_value);
       check(long_value + "e-100");
       check(long_value + ",");
+    }
+    // The first 19 significant digits fill the mantissa. Exercise every
+    // stop position in two full 256-byte blocks and an overlapping tail.
+    const std::string prefix = "1." + std::string(18, '2');
+    for (size_t n : {63, 64, 65, 127, 128, 129, 255, 256, 257, 543}) {
+      std::string s = prefix + std::string(n, '7');
+      for (size_t i = prefix.size(); i < s.size(); ++i) {
+        for (char stop : {'/', ':', '\0', char(128), char(255)}) {
+          s[i] = stop;
+          check(s);
+        }
+        s[i] = '7';
+      }
     }
     for (auto s :
          {"1.fffffffffffff8p1023", "-1p-1075", "1p+", "1.00p12", "0xFF", "08",

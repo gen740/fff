@@ -76,7 +76,7 @@
     !defined(FFF_PORTABLE)
 #define FFF_INT_AVX2
 #if defined(__clang__) && defined(__GNUC__) && !defined(FFF_INTRINSICS)
-#define FFF_INT_XMM_WINDOW
+#define FFF_INTEL_CLANG_AVX2
 #endif
 #elif FFF_LITTLE && !defined(FFF_DISABLE_SIMD) &&                              \
     ((defined(FFF_SWAR) && defined(__APPLE__) && defined(__aarch64__) &&       \

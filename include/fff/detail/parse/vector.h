@@ -156,3 +156,49 @@ FFF_INLINE fff_prefix fff_head(const char *p, const char *end,
   fff_prefix result = {m, n, dot};
   return result;
 }
+
+#ifdef FFF_INTEL_CLANG_AVX2
+// Adding 80 maps '0'..'9' to the ten smallest signed bytes, -128..-119.
+// A signed maximum can therefore test several vectors at once.
+FFF_FORCE FFF_INLINE __m256i fff_biased(const char *p) {
+  return _mm256_add_epi8(_mm256_loadu_si256((const __m256i *)p),
+                         _mm256_set1_epi8(80));
+}
+FFF_FORCE FFF_INLINE __m256i fff_max64(const char *p) {
+  return _mm256_max_epi8(fff_biased(p), fff_biased(p + 32));
+}
+FFF_FORCE FFF_INLINE uint32_t fff_bad_mask(__m256i v) {
+  return (uint32_t)_mm256_movemask_epi8(
+      _mm256_cmpgt_epi8(v, _mm256_set1_epi8(-119)));
+}
+
+// At least 64 bytes remain. Check 256 bytes per iteration, then
+// locate the first non-digit in the remaining (possibly partial) block.
+FFF_FORCE FFF_INLINE const char *fff_avx2_digits(const char *p,
+                                                 const char *end) {
+  while (end - p >= 256) {
+    __m256i lo = _mm256_max_epi8(fff_max64(p), fff_max64(p + 64));
+    __m256i hi = _mm256_max_epi8(fff_max64(p + 128), fff_max64(p + 192));
+    if (fff_bad_mask(_mm256_max_epi8(lo, hi))) {
+      // A stop is guaranteed inside this block. Narrowing the bound also
+      // lets Clang advance p without waiting for the previous mask.
+      end = p + 256;
+      break;
+    }
+    p += 256;
+  }
+  for (;;) {
+    if (p == end)
+      return p;
+    // Only bytes already known to be digits overlap the last load.
+    if (end - p < 64)
+      p = end - 64;
+    __m256i a = fff_biased(p), b = fff_biased(p + 32);
+    if (fff_bad_mask(_mm256_max_epi8(a, b))) {
+      uint64_t mask = fff_bad_mask(a) | ((uint64_t)fff_bad_mask(b) << 32);
+      return p + fff_ctz(mask);
+    }
+    p += 64;
+  }
+}
+#endif
