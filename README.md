@@ -2,7 +2,7 @@
 
 A header-only, correctly rounded, high-performance number parser and formatter for C and C++, with hand-tuned assembly kernels.
 
-[Documentation](https://gen740.github.io/fff/) · [Benchmarks](https://gen740.github.io/fff/benchmarks/) · [Timing summary CSV](docs/benchmarks/histograms.csv)
+[Documentation](https://gen740.github.io/fff/) · [Parsing benchmarks](https://gen740.github.io/fff/benchmarks/) · [Formatting benchmarks](https://gen740.github.io/fff/benchmarks/format.html) · [Parsing summary CSV](docs/benchmarks/histograms.csv)
 
 C11 and C++20 share the same decimal scanner and IEEE 754 converter. Copy the entire [include/fff](include/fff) directory, including `detail/`, and put its parent on the include path. All runtime paths, constant evaluation, special values and exact rounding use code in that directory. The library needs no padding, locale setup or heap allocation. For targets without libc or a C++ standard library, see [freestanding builds](#freestanding-builds).
 

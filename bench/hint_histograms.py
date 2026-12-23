@@ -514,7 +514,7 @@ def main(root, dest):
     out.mkdir(parents=True, exist_ok=True)
     if dest.resolve() != DOCS:
         (dest / "stylesheets").mkdir(exist_ok=True)
-        for filename in ("index.html", "stylesheets/fff.css"):
+        for filename in ("index.html", "stylesheets/fff.css", "favicon.svg", "social.png"):
             shutil.copyfile(DOCS / filename, dest / filename)
     write_csv(out, cells.values())
     write_pages(out, cells)

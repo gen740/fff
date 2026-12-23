@@ -3,9 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Parsing benchmarks | fff</title>
-  <meta name="description" content="Compare fff and fast_float on decimal integers, floats and doubles. Explore paired timing histograms on ARM64, x86_64 and Wasmtime.">
+  <title>C++ from_chars benchmarks | fff vs fast_float</title>
+  <meta name="description" content="Compare integer and floating-point parsing with fff and fast_float on ARM64, x86_64 and Wasmtime. Explore timing histograms by type and performance hint.">
+  <link rel="canonical" href="https://gen740.github.io/fff/benchmarks/">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="stylesheet" href="../stylesheets/fff.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="fff">
+  <meta property="og:url" content="https://gen740.github.io/fff/benchmarks/">
+  <meta property="og:title" content="C++ from_chars benchmarks | fff vs fast_float">
+  <meta property="og:description" content="Compare integer and floating-point parsing with fff and fast_float on ARM64, x86_64 and Wasmtime. Explore timing histograms by type and performance hint.">
+  <meta property="og:image" content="https://gen740.github.io/fff/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="fff — Header-only number parsing and formatting for C11 and C++20">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    "name": "C++ from_chars timings for fff and fast_float",
+    "isBasedOn": "https://github.com/gen740/fff/tree/main/results/hints",
+    "distribution": [
+      {
+        "@type": "DataDownload",
+        "name": "Parsing times and paired speedups",
+        "encodingFormat": "text/csv",
+        "contentUrl": "https://gen740.github.io/fff/benchmarks/histograms.csv"
+      }
+    ],
+    "url": "https://gen740.github.io/fff/benchmarks/",
+    "description": "Compare integer and floating-point parsing with fff and fast_float on ARM64, x86_64 and Wasmtime. Explore timing histograms by type and performance hint."
+  }
+  </script>
 </head>
 <body class="bench">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,8 +56,8 @@
     <main id="content" class="report">
       <header class="report-heading">
         <p class="eyebrow">fff vs fast_float 9.0.1 · seed 740</p>
-        <h1>Parsing benchmarks</h1>
-        <p class="lead">fff and fast_float parse the same one million strings. We time 1,000 conversions per batch and repeat each batch nine times.</p>
+        <h1>Parsing benchmarks for from_chars</h1>
+        <p class="lead">Compare fff and fast_float on integers, floats and doubles across ARM64, x86_64 and Wasmtime. Both parsers read the same million strings per condition in batches of 1,000. We time each batch nine times.</p>
       </header>
 @CONTENT@
     </main>

@@ -3,8 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Formatting benchmarks | fff</title>
+  <title>C++ to_chars benchmarks | fff, Żmij and std::to_chars</title>
+  <meta name="description" content="Compare fff with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime.">
+  <link rel="canonical" href="https://gen740.github.io/fff/benchmarks/format.html">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="stylesheet" href="../stylesheets/fff.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="fff">
+  <meta property="og:url" content="https://gen740.github.io/fff/benchmarks/format.html">
+  <meta property="og:title" content="C++ to_chars benchmarks | fff, Żmij and std::to_chars">
+  <meta property="og:description" content="Compare fff with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime.">
+  <meta property="og:image" content="https://gen740.github.io/fff/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="fff — Header-only number parsing and formatting for C11 and C++20">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    "name": "C++ number formatting timings for fff, Żmij and std::to_chars",
+    "isBasedOn": "https://github.com/gen740/fff/tree/main/results/format",
+    "distribution": [
+      {
+        "@type": "DataDownload",
+        "name": "to_chars timings",
+        "encodingFormat": "text/csv",
+        "contentUrl": "https://gen740.github.io/fff/benchmarks/format.csv"
+      },
+      {
+        "@type": "DataDownload",
+        "name": "to_chars_overwrite comparisons",
+        "encodingFormat": "text/csv",
+        "contentUrl": "https://gen740.github.io/fff/benchmarks/overwrite.csv"
+      }
+    ],
+    "url": "https://gen740.github.io/fff/benchmarks/format.html",
+    "description": "Compare fff with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime."
+  }
+  </script>
 </head>
 <body class="bench">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,8 +63,8 @@
     <main id="content" class="report formatting">
       <header class="report-heading">
         <p class="eyebrow">to_chars · to_chars_overwrite · seed 740</p>
-        <h1>Formatting benchmarks</h1>
-        <p class="lead">Compare the two fff writers with each other or with Żmij and <code>std::to_chars</code>. We time only the conversion of <a href="index.html">parsed values</a> back to text.</p>
+        <h1>Formatting benchmarks for to_chars</h1>
+        <p class="lead">Compare fff with Żmij for floats and doubles and with <code>std::to_chars</code> for integers. We reuse values from the <a href="index.html">parsing benchmarks</a> and time only the conversion back to text.</p>
       </header>
 <div class="panel write-pairs">
 <nav class="outline" aria-label="On this page"><p class="nav-label">On this page</p>

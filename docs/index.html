@@ -3,15 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>fff | Number parsing and formatting in C and C++</title>
-  <meta name="description" content="Parse integers, floats and doubles from bounded ranges in C11 and C++20. Install the headers, read a field and check where parsing stopped.">
+  <title>fff | Header-only number parsing and formatting for C and C++</title>
+  <meta name="description" content="Parse and format integers, floats and doubles with fff in C11 and C++20. See from_chars and to_chars examples, JSON number parsing and freestanding builds.">
+  <link rel="canonical" href="https://gen740.github.io/fff/">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="stylesheets/fff.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="fff">
+  <meta property="og:url" content="https://gen740.github.io/fff/">
+  <meta property="og:title" content="fff | Header-only number parsing and formatting for C and C++">
+  <meta property="og:description" content="Parse and format integers, floats and doubles with fff in C11 and C++20. See from_chars and to_chars examples, JSON number parsing and freestanding builds.">
+  <meta property="og:image" content="https://gen740.github.io/fff/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="fff — Header-only number parsing and formatting for C11 and C++20">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "fff",
+    "alternateName": "Faster Fast Float",
+    "codeRepository": "https://github.com/gen740/fff",
+    "programmingLanguage": [
+      "C",
+      "C++"
+    ],
+    "url": "https://gen740.github.io/fff/",
+    "description": "Parse and format integers, floats and doubles with fff in C11 and C++20. See from_chars and to_chars examples, JSON number parsing and freestanding builds."
+  }
+  </script>
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
   <header class="masthead"><div class="mast-inner">
     <a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>fff</a>
     <a class="doc-link" href="index.html">Documentation</a>
+    <a class="repo" href="https://github.com/gen740/fff">GitHub ↗</a>
   </div></header>
   <div class="shell">
     <nav class="rail" aria-label="Pages">
@@ -33,7 +61,9 @@
               <li><a href="#freestanding">Freestanding builds</a></li>
             </ul>
           </li>
-          <li><a href="#result">Reading the result</a></li>
+          <li><a href="#result">Reading the result</a>
+            <ul><li><a href="#json">JSON numbers</a></li></ul>
+          </li>
           <li><a href="#format">Writing numbers</a>
             <ul><li><a href="#overwrite">Appending to a buffer</a></li></ul>
           </li>
@@ -43,9 +73,9 @@
       <article>
         <div class="intro">
           <section>
-          <h1>Parse numbers <br>with fff</h1>
+          <h1>Parse and format numbers with fff</h1>
           <ul class="highlights"><li>C11</li><li>C++20</li><li>Header-only</li></ul>
-          <p class="lead">Read integers, floats and doubles directly from a range of text. fff needs no allocation, padding or trailing null byte.</p>
+          <p class="lead">fff reads and writes integers, floats and doubles directly in your buffers. It needs no heap allocation, padding or trailing null byte.</p>
           <a class="start" href="#usage">Get started →</a>
           </section>
           <figure class="listing">
@@ -64,11 +94,12 @@
           </figure>
         </div>
         <h2 id="usage">Get started</h2>
-        <p>Copy the <code>include/fff</code> directory into your project. Add its parent to the compiler’s include path. The headers contain everything you need.</p>
+        <p>Copy the <a href="https://github.com/gen740/fff/tree/main/include/fff"><code>include/fff</code> directory</a> into your project. Add its parent to the compiler’s include path. The headers contain everything you need.</p>
         <h3 id="cpp">C++20</h3>
         <p>Save the example above as <code>example.cpp</code>. Include <code>&lt;fff/fff.h&gt;</code> and pass a reference to the destination. Its type selects the conversion.</p>
         <pre class="command" tabindex="0"><code>c++ -std=c++20 -O3 -Iinclude example.cpp -o example
 ./example</code></pre>
+        <p>If your code already calls <code>fast_float::from_chars</code>, see the <a href="https://github.com/gen740/fff#c-source-compatibility">C++ compatibility guide</a>. The optional header maps those calls to fff without linking or installing fast_float.</p>
         <h3 id="c">C11</h3>
         <p>Include <code>&lt;fff/fff_c.h&gt;</code> and pass a pointer to the destination. The function suffix selects the type. Use <code>f64</code> for double, <code>f32</code> for float, or <code>i32</code>, <code>u32</code>, <code>i64</code> and <code>u64</code> for integers.</p>
         <figure class="listing">
@@ -97,6 +128,21 @@ clang++ -std=c++20 -O3 -ffreestanding -fno-exceptions -fno-rtti \
         <p>Check <code>result.ec</code> before using the value. Invalid syntax leaves the destination unchanged. A range error means the value was too large or too small for the destination type.</p>
         <p>In both build modes, check for <code>fff::errc::invalid_argument</code> or <code>fff::errc::result_out_of_range</code> in C++ and <code>FFF_EINVAL</code> or <code>FFF_ERANGE</code> in C. Hosted builds use <code>std::errc</code> and the platform’s errno values.</p>
         <p>For a custom decimal point or format in C++, pass <code>fff::parse_options</code> to <code>fff::from_chars_advanced</code>.</p>
+        <h3 id="json">Parsing JSON numbers with from_chars</h3>
+        <p>Pass the exact range of a number token from your JSON parser. Use <code>fff::chars_format::json</code> to reject leading zeros such as <code>01</code> and special values such as <code>NaN</code>. Check the end pointer to reject trailing text such as the <code>x</code> in <code>12x</code>.</p>
+        <figure class="listing">
+          <figcaption>Read one JSON number <span>C++20</span></figcaption>
+          <pre tabindex="0"><code><span class="kw">#include</span> <span class="str">&lt;fff/fff.h&gt;</span>
+
+<span class="kw">bool</span> parse_number(<span class="kw">const char</span>* first, <span class="kw">const char</span>* last, <span class="kw">double</span>&amp; value) {
+    <span class="kw">double</span> parsed;
+    <span class="kw">auto</span> r = fff::<span class="fn">from_chars</span>(first, last, parsed, fff::chars_format::json);
+    <span class="kw">if</span> (!r || r.ptr != last) <span class="kw">return false</span>;
+    value = parsed;
+    <span class="kw">return true</span>;
+}</code></pre>
+          <div class="output"><span>Token <b>-1.25e2</b></span><span>Value <b>-125</b></span></div>
+        </figure>
         <h2 id="format">Writing numbers</h2>
         <p>Use <code>to_chars</code> to write a number into your own buffer. The result points one byte past the last character. No terminator is added.</p>
         <p>On success, the ordinary <code>to_chars</code> functions in C and C++ preserve every byte from <code>r.ptr</code> up to the supplied end. See the <a href="benchmarks/format.html">formatting benchmarks</a> for timings on values read by <code>from_chars</code>.</p>
@@ -127,7 +173,7 @@ clang++ -std=c++20 -O3 -ffreestanding -fno-exceptions -fno-rtti \
           <dt>Nearest · assume_round_to_nearest</dt><dd>Only use when you guarantee round-to-nearest, ties-to-even on every call. Other rounding modes may produce incorrect results.</dd>
           <dt>Short · short_numbers</dt><dd>Use when most ranges contain one complete decimal of one to eight bytes including the sign and point. Longer and partial inputs can still use the ordinary parser.</dd>
         </dl>
-        <p>See <a href="benchmarks/index.html">parsing benchmarks</a> for comparisons on the same strings with and without hints.</p>
+        <p><a href="benchmarks/index.html">Compare fff and fast_float parsing times</a> on the same strings with and without hints.</p>
       </article>
     </main>
   </div>
