@@ -46,6 +46,8 @@ for url, path in pages.items():
     head = Head(html).fields
     assert html.count("<h1>") == 1 and "@CONTENT@" not in html, path
     assert head["canonical"] == head["og:url"] == url
+    assert head["og:site_name"] == "Faster Fast Float"
+    assert head["og:site_name"] in head["title"] and head["og:site_name"] in head["description"]
     assert head["title"] == head["og:title"]
     assert head["description"] == head["og:description"]
     titles.add(head["title"])
@@ -60,6 +62,8 @@ for url, path in pages.items():
     assert data["url"] == url and data["description"] == head["description"]
     if url == base:
         assert data["@type"] == "SoftwareSourceCode"
+        assert data["name"] == head["og:site_name"] and data["alternateName"] == "fff"
+        assert f'<h1>{data["name"]}</h1>' in html
         assert f'href="{data["codeRepository"]}"' in html
         continue
 

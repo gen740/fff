@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>C++ to_chars benchmarks | fff, Żmij and std::to_chars</title>
-  <meta name="description" content="Compare fff with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime.">
+  <title>to_chars benchmarks | Faster Fast Float, Żmij and std::to_chars</title>
+  <meta name="description" content="Compare Faster Fast Float (fff) with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime.">
   <link rel="canonical" href="https://gen740.github.io/fff/benchmarks/format.html">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="stylesheet" href="../stylesheets/fff.css">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="fff">
+  <meta property="og:site_name" content="Faster Fast Float">
   <meta property="og:url" content="https://gen740.github.io/fff/benchmarks/format.html">
-  <meta property="og:title" content="C++ to_chars benchmarks | fff, Żmij and std::to_chars">
-  <meta property="og:description" content="Compare fff with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime.">
+  <meta property="og:title" content="to_chars benchmarks | Faster Fast Float, Żmij and std::to_chars">
+  <meta property="og:description" content="Compare Faster Fast Float (fff) with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime.">
   <meta property="og:image" content="https://gen740.github.io/fff/social.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="fff — Header-only number parsing and formatting for C11 and C++20">
+  <meta property="og:image:alt" content="Faster Fast Float (fff) — Header-only number parsing and formatting for C11 and C++20">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "Dataset",
-    "name": "C++ number formatting timings for fff, Żmij and std::to_chars",
+    "name": "C++ number formatting timings for Faster Fast Float, Żmij and std::to_chars",
     "isBasedOn": "https://github.com/gen740/fff/tree/main/results/format",
     "distribution": [
       {
@@ -39,7 +39,7 @@
       }
     ],
     "url": "https://gen740.github.io/fff/benchmarks/format.html",
-    "description": "Compare fff with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime."
+    "description": "Compare Faster Fast Float (fff) with Żmij for floating-point formatting and std::to_chars for integers. Explore timing histograms on ARM64, x86_64 and Wasmtime."
   }
   </script>
 </head>
@@ -64,7 +64,7 @@
       <header class="report-heading">
         <p class="eyebrow">to_chars · to_chars_overwrite · seed 740</p>
         <h1>Formatting benchmarks for to_chars</h1>
-        <p class="lead">Compare fff with Żmij for floats and doubles and with <code>std::to_chars</code> for integers. We reuse values from the <a href="index.html">parsing benchmarks</a> and time only the conversion back to text.</p>
+        <p class="lead">Compare Faster Fast Float (fff) with Żmij for floats and doubles and with <code>std::to_chars</code> for integers. We reuse values from the <a href="index.html">parsing benchmarks</a> and time only the conversion back to text.</p>
       </header>
 <div class="panel write-pairs">
 <nav class="outline" aria-label="On this page"><p class="nav-label">On this page</p>
