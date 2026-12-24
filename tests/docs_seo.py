@@ -71,6 +71,12 @@ for url, path in pages.items():
     prefix, suffix = (docs.parent / "bench" / template).read_text().split("@CONTENT@")
     assert html.startswith(prefix) and html.endswith(suffix), path
     assert data["@type"] == "Dataset"
+    creator = data["creator"]
+    assert creator["@type"] == "Person" and creator["name"] == "gen740"
+    assert creator["url"] == "https://github.com/gen740"
+    assert data["license"] == "https://creativecommons.org/licenses/by/4.0/"
+    assert f'href="{creator["url"]}">{creator["name"]}</a>' in html
+    assert f'href="{data["license"]}">CC BY 4.0</a>' in html
     for item in data["distribution"]:
         assert item["@type"] == "DataDownload" and item["encodingFormat"] == "text/csv"
         name = item["contentUrl"].split("/")[-1]
